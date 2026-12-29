@@ -31,5 +31,4 @@ Never add real bank data to this repository. Test data is invented.
 
 ## License
 
-[MIT](LICENSE), except `.claude/skills/ux-review/`, which is third-party work. See its
-[SOURCE.md](.claude/skills/ux-review/SOURCE.md).
+[MIT](LICENSE)
