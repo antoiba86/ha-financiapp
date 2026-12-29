@@ -2,22 +2,25 @@
 
 import logging
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 from flask import Flask, Response, abort, g, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response as BaseResponse
 
-from . import db
+from . import db, import_routes
 from .dates import format_date
 from .importers.extract import LayoutError, detect_layout, parse_extract
 from .importers.readers import ReadError, read_table
 from .ingress import INGRESS_IP, IngressPrefix
+from .money import format_amount
 from .version import app_version, build_id
 
 PORT = 8099
 DATA_DIR = Path("/data")
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 MAX_FIELD_LENGTH = 60
+SHOWN_TRANSACTIONS = 200
 
 ERROR_MESSAGES = {
     400: "La petición no es válida.",
@@ -33,7 +36,8 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     """Build the app. Only dev.py and the tests pass allowed_ip=None."""
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
-    (data_dir / "files").mkdir(exist_ok=True)
+    files = data_dir / "files"
+    files.mkdir(exist_ok=True)
     database = data_dir / "finance.db"
     db.migrate(database)
 
@@ -43,6 +47,8 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     app.url_map.strict_slashes = False
     app.url_map.merge_slashes = False
     app.wsgi_app = IngressPrefix(app.wsgi_app)  # type: ignore[method-assign]
+    app.jinja_env.filters["money"] = format_amount
+    app.jinja_env.filters["day"] = lambda value: format_date(date.fromisoformat(str(value)))
     build = build_id()
 
     def get_db() -> sqlite3.Connection:
@@ -100,19 +106,32 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
 
     @app.get("/transactions")
     def transactions() -> str:
-        return render_template("not_ready.html", title="Movimientos", section="transactions")
+        rows = (
+            get_db()
+            .execute(
+                "SELECT booked_on, amount_cents, raw_description, bank_name FROM transactions "
+                "ORDER BY booked_on DESC, id LIMIT ?",
+                (SHOWN_TRANSACTIONS,),
+            )
+            .fetchall()
+        )
+        total = get_db().execute("SELECT count(*) FROM transactions").fetchone()[0]
+        return render_template("transactions.html", rows=rows, total=total)
 
-    @app.get("/import")
-    def import_file() -> str:
-        return render_template("not_ready.html", title="Importar", section="import")
+    import_routes.register(app, get_db, files)
 
     @app.get("/more")
     def more() -> str:
         return render_template("more.html")
 
+    def accounts_page(error: str | None = None, form: dict[str, str] | None = None) -> str:
+        return render_template(
+            "accounts.html", accounts=account_list(), form=form or {}, error=error
+        )
+
     @app.get("/accounts")
     def accounts() -> str:
-        return render_template("accounts.html", accounts=account_list(), form={}, error=None)
+        return accounts_page()
 
     @app.post("/accounts")
     def create_account() -> BaseResponse | tuple[str, int]:
@@ -130,13 +149,17 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
             except sqlite3.IntegrityError:
                 error = "Ya tienes una cuenta con ese nombre."
         if error:
-            page = render_template("accounts.html", accounts=account_list(), form=form, error=error)
-            return page, 422
+            return accounts_page(error, form), 422
         return redirect(url_for("accounts"), 303)
 
     @app.post("/accounts/<int:account_id>/delete")
-    def delete_account(account_id: int) -> BaseResponse:
-        deleted = get_db().execute("DELETE FROM accounts WHERE id = ?", (account_id,)).rowcount
+    def delete_account(account_id: int) -> BaseResponse | tuple[str, int]:
+        try:
+            deleted = get_db().execute("DELETE FROM accounts WHERE id = ?", (account_id,)).rowcount
+        except sqlite3.IntegrityError:
+            return accounts_page(
+                "Esta cuenta tiene movimientos. Para eliminarla, deshaz antes sus importaciones."
+            ), 409
         if not deleted:
             abort(404)
         return redirect(url_for("accounts"), 303)

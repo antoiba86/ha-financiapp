@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- **Import extracts.** Upload a file from your bank and check the new, repeated and wrong rows. The
+  app saves nothing until you confirm.
+- **No repeated transactions.** You can import overlapping extracts of the same account. Equal
+  purchases on the same day all stay.
+- **Undo.** You can remove a complete import. The app warns you when a later import depends on it.
+- **Column choice.** If the app does not recognise a file, you say what each column contains. It
+  remembers the answer for the next file.
+- **Transactions.** The **Movimientos** page lists the 200 latest transactions.
+
 ## 0.2.1
 
 - **Base image update.** The app uses the Home Assistant base image of December 2026.

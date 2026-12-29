@@ -15,9 +15,20 @@ def test_the_score_must_reach_the_minimum(minimum, passed):
 
 @pytest.mark.parametrize(
     ("results", "message"),
-    [("", "There are no mutants"), ("a: not checked", "Unexpected result: a: not checked")],
+    [
+        ("", "There are no mutants"),
+        ("a: not checked", "Unexpected result: a: not checked"),
+        ("a: killed\n" * 98 + "b: suspicious\n" * 2, "mutmut gave no result for 2 of 100 mutants"),
+    ],
+    ids=["empty", "not checked", "no result"],
 )
 def test_an_incomplete_run_is_an_error(results, message):
     with pytest.raises(ValueError) as error:
         summarise(results, 0)
     assert str(error.value) == message
+
+
+def test_a_mutant_without_a_result_is_not_caught():
+    report, passed = summarise("a: killed\n" * 99 + "app.b: suspicious\n", 100)
+    assert passed is False
+    assert "**99 of 100**" in report and report.endswith("| `app.b` | 1 |")

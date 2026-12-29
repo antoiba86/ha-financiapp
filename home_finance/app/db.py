@@ -1,6 +1,8 @@
 """SQLite connection and numbered migrations."""
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 # Migration N is MIGRATIONS[N - 1]. Never edit one that has been released: add a new one.
@@ -13,6 +15,64 @@ MIGRATIONS = [
         currency TEXT NOT NULL DEFAULT 'EUR',
         created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
     );
+    """,
+    """
+    CREATE TABLE import_profiles (
+        id INTEGER PRIMARY KEY,
+        account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        signature TEXT NOT NULL,
+        columns TEXT NOT NULL,
+        date_format TEXT NOT NULL,
+        decimal_mark TEXT NOT NULL,
+        UNIQUE (account_id, signature)
+    ) STRICT;
+
+    -- An uploaded file that waits for the user to confirm it.
+    CREATE TABLE import_drafts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        filename TEXT NOT NULL,
+        data BLOB NOT NULL,
+        layout TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    ) STRICT;
+
+    CREATE TABLE import_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER NOT NULL REFERENCES accounts (id),
+        filename TEXT NOT NULL,
+        file_kind TEXT NOT NULL,
+        file_sha256 TEXT NOT NULL,
+        error_count INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    ) STRICT;
+
+    CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY,
+        account_id INTEGER NOT NULL REFERENCES accounts (id),
+        batch_id INTEGER REFERENCES import_batches (id) ON DELETE CASCADE,
+        booked_on TEXT NOT NULL,
+        value_on TEXT,
+        amount_cents INTEGER NOT NULL,
+        balance_cents INTEGER,
+        raw_description TEXT NOT NULL,
+        bank_id TEXT,
+        bank_type TEXT,
+        bank_name TEXT,
+        mcc TEXT,
+        fee_cents INTEGER NOT NULL DEFAULT 0,
+        tax_cents INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    CREATE INDEX transactions_by_account ON transactions (account_id, booked_on);
+    CREATE INDEX transactions_by_batch ON transactions (batch_id);
+
+    -- Rows that a batch did not import, because the transaction was already stored.
+    CREATE TABLE import_skips (
+        batch_id INTEGER NOT NULL REFERENCES import_batches (id) ON DELETE CASCADE,
+        transaction_id INTEGER NOT NULL REFERENCES transactions (id) ON DELETE CASCADE,
+        PRIMARY KEY (batch_id, transaction_id)
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX import_skips_by_transaction ON import_skips (transaction_id);
     """,
 ]
 
@@ -27,6 +87,18 @@ def connect(path: Path) -> sqlite3.Connection:
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA synchronous = NORMAL")
     return connection
+
+
+@contextmanager
+def transaction(connection: sqlite3.Connection) -> Iterator[None]:
+    """Save every change in the block, or none of them."""
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+    except BaseException:
+        connection.execute("ROLLBACK")
+        raise
+    connection.execute("COMMIT")
 
 
 def schema_version(connection: sqlite3.Connection) -> int:

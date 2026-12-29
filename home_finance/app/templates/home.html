@@ -11,7 +11,8 @@
     {% endfor %}
   </ul>
 </section>
-<p class="muted">Cuando puedas importar extractos, aquí verás el resumen del mes.</p>
+<p class="muted">El resumen del mes llegará en una próxima versión.</p>
+<a class="button" href="{{ url_for('import_file') }}">Importar un extracto</a>
 {% else %}
 <section class="card">
   <h2>Empieza por tus cuentas</h2>

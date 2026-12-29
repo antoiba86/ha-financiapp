@@ -1,0 +1,52 @@
+{% set section = 'import' %}
+{% extends 'base.html' %}
+{% block title %}Columnas · Finanzas{% endblock %}
+{% macro choose(role, label, required=false) %}
+<label>{{ label }}
+  <select name="{{ role }}" {% if required %}required{% endif %}>
+    <option value="">{{ 'Elige una columna' if required else 'No está en el archivo' }}</option>
+    {% for value, text in options %}<option value="{{ value }}" {% if chosen.get(role) == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro %}
+{% block content %}
+<h1>Columnas</h1>
+<section class="card">
+  <h2>{{ draft.filename }}</h2>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="get" action="{{ url_for('import_columns', draft_id=draft.id) }}">
+    <label>Fila con los nombres de las columnas
+      <select name="header">
+        {% for index, text in headers.items() %}<option value="{{ index }}" {% if index == header_row %}selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="secondary">Usar esta fila</button>
+  </form>
+</section>
+<section class="card">
+  <h2>¿Qué hay en cada columna?</h2>
+  <p>Lo recordaremos para el próximo archivo igual de esta cuenta.</p>
+  <form method="post" action="{{ url_for('save_columns', draft_id=draft.id) }}">
+    <input type="hidden" name="header" value="{{ header_row }}">
+    {% for role, label in main_roles.items() %}{{ choose(role, label, role in ('booked_on', 'description')) }}{% endfor %}
+    <p class="muted">Usa «Importe» si hay una sola columna, o «Cargo» y «Abono» si hay dos.</p>
+    <label>Formato de la fecha
+      <select name="date_format">
+        {% for value, text in date_labels.items() %}<option value="{{ value }}" {% if value == date_format %}selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Decimales
+      <select name="decimal_mark" required>
+        <option value="">Elige una opción</option>
+        {% for value, text in mark_labels.items() %}<option value="{{ value }}" {% if value == mark %}selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+    </label>
+    <details>
+      <summary>Más columnas</summary>
+      {% for role, label in other_roles.items() %}{{ choose(role, label) }}{% endfor %}
+    </details>
+    <button>Continuar</button>
+  </form>
+</section>
+<form method="post" action="{{ url_for('cancel_import', draft_id=draft.id) }}"><button class="secondary">Cancelar</button></form>
+{% endblock %}
