@@ -1,0 +1,18 @@
+{% set section = 'transactions' %}
+{% extends 'base.html' %}
+{% from 'rows.html' import movement %}
+{% block title %}Movimientos · Finanzas{% endblock %}
+{% block content %}
+<h1>Movimientos</h1>
+<section class="card">
+  {% if rows %}
+  <ul class="list">
+    {% for row in rows %}<li>{{ movement(row.booked_on, row.raw_description, row.bank_name, row.amount_cents) }}</li>{% endfor %}
+  </ul>
+  {% if total > rows|length %}<p class="muted">Aquí ves los {{ rows|length }} últimos, de {{ total }}.</p>{% endif %}
+  {% else %}
+  <p>Todavía no hay movimientos.</p>
+  <a class="button" href="{{ url_for('import_file') }}">Importar un extracto</a>
+  {% endif %}
+</section>
+{% endblock %}

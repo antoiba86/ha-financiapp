@@ -1,0 +1,28 @@
+{% set section = 'import' %}
+{% extends 'base.html' %}
+{% from 'rows.html' import imported, movement, plural %}
+{% block title %}Importación · Finanzas{% endblock %}
+{% block content %}
+<h1>Importación</h1>
+<section class="card">
+  <h2>{{ batch.account }}</h2>
+  <p class="muted">{{ batch.filename }} · {{ batch.imported_on|day }}</p>
+  <p><strong>{{ imported(batch) }}</strong></p>
+  <details class="undo">
+    <summary>Deshacer esta importación</summary>
+    <p>Se eliminarán sus {{ plural(batch.added, 'movimiento', 'movimientos') }}.</p>
+    {% if dependents %}
+    <p class="warning">Estas importaciones se saltaron movimientos porque ya estaban aquí. Si deshaces esta, se perderán. Después, vuelve a importar esos archivos:</p>
+    <ul>{% for item in dependents %}<li>{{ item.filename }} ({{ item.imported_on|day }}): {{ plural(item.skipped, 'movimiento', 'movimientos') }}</li>{% endfor %}</ul>
+    {% endif %}
+    <form method="post" action="{{ url_for('undo_import', batch_id=batch.id) }}"><button class="danger">Sí, deshacer</button></form>
+  </details>
+</section>
+<section class="card">
+  <h2>Movimientos</h2>
+  <ul class="list">
+    {% for row in rows %}<li>{{ movement(row.booked_on, row.raw_description, row.bank_name, row.amount_cents) }}</li>{% endfor %}
+  </ul>
+  {% if batch.added > rows|length %}<p class="muted">Y {{ batch.added - rows|length }} más.</p>{% endif %}
+</section>
+{% endblock %}

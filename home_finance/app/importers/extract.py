@@ -38,6 +38,11 @@ class ExtractRow:
     fee_cents: int = 0
     tax_cents: int = 0
 
+    @property
+    def moved_cents(self) -> int:
+        """The money that reached or left the account. Trade Republic gives the tax apart."""
+        return self.amount_cents + self.tax_cents
+
 
 @dataclass(frozen=True)
 class RowError:
@@ -59,23 +64,39 @@ class AmbiguousAmountsError(LayoutError):
     """The amounts fit both decimal marks, so the user must choose one."""
 
 
+def amount_marks(table: Table, header_row: int, columns: dict[str, int]) -> list[DecimalMark]:
+    """Return the decimal marks that fit the amounts. Two marks mean that the user must choose."""
+    return possible_marks(
+        _cell(row, columns, role)
+        for row in table.rows[header_row + 1 :]
+        for role in AMOUNT_ROLES
+        if role in columns
+    )
+
+
+def guess_date_format(table: Table, header_row: int, columns: dict[str, int]) -> str:
+    return detect_date_format(
+        _cell(row, columns, "booked_on") for row in table.rows[header_row + 1 :]
+    )
+
+
 def detect_layout(table: Table) -> Layout:
     header_row = find_header(table.rows)
     if header_row is None:
         raise LayoutError("No se reconocen las columnas del archivo.")
     columns = guess_columns(table.rows[header_row])
-    body = table.rows[header_row + 1 :]
-    amounts = [
-        _cell(row, columns, role) for row in body for role in AMOUNT_ROLES if role in columns
-    ]
-    marks = possible_marks(amounts)
+    marks = amount_marks(table, header_row, columns)
     if len(marks) > 1:
         raise AmbiguousAmountsError(
             "No está claro si los importes usan coma o punto para los decimales."
         )
-    dates = [_cell(row, columns, "booked_on") for row in body]
     # With no mark that fits every amount, the rows that do not fit are shown as errors.
-    return Layout(header_row, columns, detect_date_format(dates), marks[0] if marks else ",")
+    return Layout(
+        header_row,
+        columns,
+        guess_date_format(table, header_row, columns),
+        marks[0] if marks else ",",
+    )
 
 
 def layout_signature(table: Table, layout: Layout) -> str:

@@ -1,0 +1,66 @@
+{% set section = 'import' %}
+{% extends 'base.html' %}
+{% from 'rows.html' import movement, plural %}
+{% block title %}Revisar · Finanzas{% endblock %}
+{% block content %}
+<h1>Revisar</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<section class="card">
+  <h2>{{ draft.account }}</h2>
+  <p class="muted">{{ draft.filename }}{% if dates %} · del {{ dates[0]|day }} al {{ dates[1]|day }}{% endif %}</p>
+  {% if other_account %}<p class="warning" role="alert">Este formato lo usas en «{{ other_account }}». Comprueba que has elegido bien la cuenta.</p>{% endif %}
+  <dl>
+    <dt>Nuevos</dt><dd><strong>{{ plan.new|length }}</strong></dd>
+    <dt>Ya importados</dt><dd>{{ plan.duplicates|length }}</dd>
+    <dt>Con error</dt><dd>{{ plan.errors|length }}</dd>
+    {% if plan.new %}
+    <dt>Entradas nuevas</dt><dd>{{ plan.new|map(attribute='moved_cents')|select('gt', 0)|sum|money }}</dd>
+    <dt>Salidas nuevas</dt><dd>{{ plan.new|map(attribute='moved_cents')|select('lt', 0)|sum|money }}</dd>
+    {% endif %}
+  </dl>
+  {% if fees %}<p class="warning">El archivo trae {{ fees|money }} de comisiones aparte. No se suman al importe de los movimientos.</p>{% endif %}
+  {% if not plan.new %}<p class="muted">No hay movimientos nuevos.</p>{% endif %}
+  <div class="actions">
+    {% if plan.new or plan.duplicates %}
+    <form id="confirm" method="post" action="{{ url_for('confirm_import', draft_id=draft.id) }}">
+      <input type="hidden" name="plan" value="{{ plan.fingerprint }}">
+      <button>{% if plan.new %}Importar {{ plural(plan.new|length, 'movimiento', 'movimientos') }}{% else %}Importar los marcados{% endif %}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('cancel_import', draft_id=draft.id) }}"><button class="secondary">Cancelar</button></form>
+  </div>
+  <a class="more" href="{{ url_for('import_columns', draft_id=draft.id) }}">¿Algo no cuadra? Cambia las columnas</a>
+</section>
+
+{% if plan.errors %}
+<section class="card">
+  <h2>Con error</h2>
+  <p>Estas filas no se importarán.</p>
+  <ul>{% for item in plan.errors[:shown] %}<li>Fila {{ item.line }}: {{ item.message }}</li>{% endfor %}</ul>
+  {% if plan.errors|length > shown %}<p class="muted">Y {{ plan.errors|length - shown }} más.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if plan.duplicates %}
+<details class="card"{% if not plan.new %} open{% endif %}>
+  <summary>Ya importados ({{ plan.duplicates|length }})</summary>
+  <p>No se importarán otra vez. Si alguno es un movimiento distinto, márcalo.</p>
+  <ul class="list">
+    {% for row in plan.duplicates[:shown_duplicates] %}
+    <li><label class="check"><input type="checkbox" name="include" value="{{ row.line }}" form="confirm">{{ movement(row.booked_on, row.raw_description, row.name, row.moved_cents) }}</label></li>
+    {% endfor %}
+  </ul>
+  {% if plan.duplicates|length > shown_duplicates %}<p class="muted">Y {{ plan.duplicates|length - shown_duplicates }} más.</p>{% endif %}
+</details>
+{% endif %}
+
+{% if plan.new %}
+<section class="card">
+  <h2>Nuevos ({{ plan.new|length }})</h2>
+  <ul class="list">
+    {% for row in plan.new[:shown] %}<li>{{ movement(row.booked_on, row.raw_description, row.name, row.moved_cents) }}</li>{% endfor %}
+  </ul>
+  {% if plan.new|length > shown %}<p class="muted">Y {{ plan.new|length - shown }} más.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

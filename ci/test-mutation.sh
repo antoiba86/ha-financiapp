@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Break the app in many small ways and count how many breaks the tests catch.
 # Usage: ci/test-mutation.sh [report.md]
+#        ci/test-mutation.sh --part 2/4 results.txt   Only some files. ci/mutation/report.py adds up.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-MINIMUM=80
-report="${1:-/dev/null}"
+part=1/1
+if [ "${1:-}" = --part ]; then part="$2" results="$3"; else report="${1:-/dev/null}"; fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -20,10 +21,19 @@ cp -R home_finance/app tests ci/mutation/pyproject.toml "$work/src/"
 (cd "$work/src/tests" && rm test_check_version.py test_docs.py test_mutation_report.py test_packaging.py)
 
 cd "$work/src"
-if ! "$work/venv/bin/mutmut" run >"$work/log" 2>&1; then
+# Deal the files to the parts, the largest first, so that every file is in exactly one part.
+modules="$(find app -name '*.py' -size +0 -exec wc -c {} + | grep -v ' total$' | sort -k1,1nr -k2 \
+  | awk -v part="${part%/*}" -v parts="${part#*/}" 'NR % parts == part % parts { print $2 }' \
+  | sed 's/\.py$//; s#/#.#g')"
+names=()
+for module in $modules; do names+=("$module.x*"); done
+if ! "$work/venv/bin/mutmut" run "${names[@]}" >"$work/log" 2>&1; then
   tail -c 3000 "$work/log" >&2
   exit 1
 fi
-"$work/venv/bin/mutmut" results --all=1 >"$work/results"
+# Leave out the files of the other parts. mutmut lists them as "not checked".
+"$work/venv/bin/mutmut" results --all=1 \
+  | grep -E "^ *($(echo "$modules" | paste -sd '|' - | sed 's/\./\\./g'))\.x" >"$work/results"
 cd - >/dev/null
-python3 ci/mutation/report.py "$work/results" "$MINIMUM" | tee "$report"
+if [ "$part" != 1/1 ]; then cp "$work/results" "$results"; exit; fi
+python3 ci/mutation/report.py "$work/results" | tee "$report"

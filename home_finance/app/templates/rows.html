@@ -1,0 +1,13 @@
+{% macro movement(booked_on, description, name, amount) -%}
+{% set parts = description.split(' | ') %}
+<span><strong>{{ name or parts[0] }}</strong><small>{{ booked_on|day }}{% if parts|length > 1 %} · {{ parts[1:]|join(' · ') }}{% endif %}</small></span>
+<span class="amount">{{ amount|money }}</span>
+{%- endmacro %}
+{% macro plural(count, one, many) -%}
+{{ count }} {{ one if count == 1 else many }}
+{%- endmacro %}
+{% macro imported(batch) -%}
+{{ plural(batch.added, 'movimiento', 'movimientos') }}
+{%- if batch.skipped %}, {{ plural(batch.skipped, 'repetido', 'repetidos') }}{% endif %}
+{%- if batch.error_count %}, {{ batch.error_count }} con error{% endif %}
+{%- endmacro %}

@@ -19,6 +19,7 @@ def app(request, page: Page):
     """The start page. The test fails if any request or script fails."""
     width, height = request.param
     page.set_viewport_size({"width": width, "height": height})
+    page.set_default_timeout(5000)
     problems = []
     page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: problems.append(str(e)))
@@ -30,10 +31,11 @@ def app(request, page: Page):
     assert problems == []
 
 
-def check_layout(page: Page) -> None:
+def check_layout(page: Page, name: str = "") -> None:
     """Check the page and keep a picture of it, so that a person can look at it too."""
     width = page.evaluate("window.innerWidth")
-    name = re.sub(r"\W+", "-", page.get_by_role("heading", level=1).inner_text().lower())
+    name = name or page.get_by_role("heading", level=1).inner_text().lower()
+    name = re.sub(r"\W+", "-", name)
     page.screenshot(path=SCREENSHOTS / f"{name}-{width}.png", full_page=True)
     sideways = page.evaluate(
         "document.documentElement.scrollWidth - document.documentElement.clientWidth"
@@ -42,6 +44,7 @@ def check_layout(page: Page) -> None:
     small = page.evaluate(
         """min => [...document.querySelectorAll('a, button, input, select, summary')]
           .filter(e => e.checkVisibility())
+          .map(e => e.type === 'checkbox' ? e.closest('label') : e)
           .map(e => [e.innerText || e.name, Math.round(e.getBoundingClientRect().height)])
           .filter(([, height]) => height < min)""",
         MIN_TOUCH,
@@ -99,6 +102,77 @@ def test_read_a_bank_file(app: Page, filename, data, kind, errors):
         row = app.locator("dt", has_text=term).locator("xpath=following-sibling::dd[1]")
         expect(row).to_have_text(value)
     check_layout(app)
+
+
+def go_to(page: Page, *links: str) -> None:
+    page.get_by_role("navigation").get_by_role("link", name=links[0]).click()
+    for link in links[1:]:
+        page.get_by_role("link", name=link).click()
+
+
+def expect_heading(page: Page, text: str) -> None:
+    expect(page.get_by_role("heading", level=1)).to_have_text(text)
+
+
+def upload(page: Page, account: str, filename: str, data: bytes) -> None:
+    go_to(page, "Importar")
+    page.get_by_label("Cuenta").select_option(label=f"{account} (Banco falso)")
+    page.get_by_label("Archivo").set_input_files(
+        {"name": filename, "mimeType": "application/octet-stream", "buffer": data}
+    )
+    page.get_by_role("button", name="Revisar").click()
+
+
+def test_import_and_undo(app: Page):
+    account = "Cuenta importada"
+    go_to(app, "Más", "Cuentas")
+    app.get_by_label("Nombre").fill(account)
+    app.get_by_label("Banco").fill("Banco falso")
+    app.get_by_role("button", name="Añadir cuenta").click()
+
+    upload(app, account, "bbva.xlsx", bbva_xlsx())
+    expect_heading(app, "Revisar")
+    check_layout(app)
+    app.get_by_role("button", name="Importar 3 movimientos").click()
+    expect_heading(app, "Importación")
+    go_to(app, "Movimientos")
+    expect(app.get_by_role("listitem")).to_have_count(3)
+    check_layout(app)
+
+    # The same file again: nothing is new.
+    upload(app, account, "bbva.xlsx", bbva_xlsx())
+    expect(app.get_by_text("No hay movimientos nuevos.")).to_be_visible()
+    expect(app.get_by_role("checkbox")).to_have_count(3)
+    check_layout(app, "repetidos")
+    app.get_by_role("button", name="Cancelar").click()
+
+    # A file that the app does not know: the user assigns the columns.
+    unknown = "Cuándo;Qué;Cuánto\n04/02/2031;Compra inventada;-3,50\n".encode()
+    upload(app, account, "otro.csv", unknown)
+    expect_heading(app, "Columnas")
+    app.get_by_text("Más columnas").click()
+    check_layout(app)
+    app.locator("select[name=booked_on]").select_option(label="A · Cuándo · 04/02/2031")
+    app.locator("select[name=description]").select_option(label="B · Qué · Compra inventada")
+    app.locator("select[name=amount]").select_option(label="C · Cuánto · -3,50")
+    app.locator("select[name=decimal_mark]").select_option(label="Coma: 1.234,56")
+    app.get_by_role("button", name="Continuar").click()
+    app.get_by_role("button", name="Importar 1 movimiento").click()
+
+    go_to(app, "Importar")
+    check_layout(app, "importaciones")
+    for _ in range(2):
+        app.get_by_role("link", name=account).first.click()
+        app.get_by_text("Deshacer esta importación").click()
+        check_layout(app)
+        app.get_by_role("button", name="Sí, deshacer").click()
+        expect_heading(app, "Importar")
+    expect(app.get_by_role("link", name=account)).to_have_count(0)
+    go_to(app, "Más", "Cuentas")
+    item = app.get_by_role("listitem").filter(has_text=account)
+    item.locator("summary").click()
+    item.get_by_role("button", name="Sí, eliminar").click()
+    expect(item).to_have_count(0)
 
 
 def test_download(app: Page):

@@ -20,6 +20,18 @@ To print the expected build id, run this in the `home_finance` folder:
 python3 -m app.version
 ```
 
+## Import an extract
+
+1. Add your account in **Más → Cuentas**.
+2. Download the extract from your bank as Excel or CSV.
+3. Open **Importar**, select the account and the file, then select **Revisar**.
+4. Check the page. If the dates or amounts look wrong, select **Cambia las columnas**.
+5. Select **Importar**.
+
+The app marks a row as repeated when the account already has it. If the row is a different transaction, open **Ya importados** and select it before you import.
+
+To undo an import, open it in **Importar** and select **Deshacer esta importación**.
+
 ## Data and backups
 
 Everything is stored in the app's `/data` folder and included in Home Assistant backups. The app stops briefly while a backup is made. Uninstalling the app can delete its data, so make a backup first.
