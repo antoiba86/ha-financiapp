@@ -8,6 +8,9 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from werkzeug.wrappers import Response as BaseResponse
 
 from . import db
+from .dates import format_date
+from .importers.extract import LayoutError, detect_layout, parse_extract
+from .importers.readers import ReadError, read_table
 from .ingress import INGRESS_IP, IngressPrefix
 from .version import app_version, build_id
 
@@ -144,11 +147,12 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
 
     @app.post("/diagnostics/upload")
     def test_upload() -> str:
-        """Read an upload to prove it arrives. Nothing is stored."""
+        """Say what the app can read in an upload. Nothing is stored."""
         file = request.files.get("file")
         upload = None
         if file and file.filename:
-            upload = {"name": file.filename, "bytes": len(file.read())}
+            data = file.read()
+            upload = {"name": file.filename, "bytes": len(data), **describe_extract(data)}
         return render_template(
             "diagnostics.html", database=database_info(), upload=upload, missing=upload is None
         )
@@ -168,6 +172,24 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
         }
 
     return app
+
+
+def describe_extract(data: bytes) -> dict[str, object]:
+    """Summarise an extract without showing any amount or description."""
+    try:
+        table = read_table(data)
+        extract = parse_extract(table, detect_layout(table))
+    except (ReadError, LayoutError) as error:
+        return {"problem": str(error)}
+    summary: dict[str, object] = {
+        "kind": table.kind,
+        "rows": len(extract.rows),
+        "errors": extract.errors,
+    }
+    if extract.rows:
+        dates = [row.booked_on for row in extract.rows]
+        summary |= {"first": format_date(min(dates)), "last": format_date(max(dates))}
+    return summary
 
 
 def main() -> None:
