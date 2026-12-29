@@ -1,14 +1,27 @@
 version: 2
+# cooldown: Dependabot offers only versions that are at least 14 days old.
 updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
   - package-ecosystem: pip
     directory: "/home_finance"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
   - package-ecosystem: docker
     directory: "/home_finance"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14

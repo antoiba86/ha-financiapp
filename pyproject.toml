@@ -1,7 +1,11 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["home_finance", "tests"]
+pythonpath = ["home_finance", "tests", "ci"]
 timeout = 30
+
+[tool.coverage.run]
+source = ["home_finance/app"]
+branch = true
 
 [tool.mypy]
 python_version = "3.14"
@@ -17,8 +21,10 @@ line-length = 100
 select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "S", "DTZ"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "conftest", "extracts"]
+known-first-party = ["app", "check_version", "conftest", "extracts"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+"e2e/**" = ["S101"]
+"ci/**" = ["S603", "S607"]
 "dev.py" = ["S201"]
