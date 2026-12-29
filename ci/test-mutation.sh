@@ -20,6 +20,8 @@ cp -R home_finance/app tests ci/mutation/pyproject.toml "$work/src/"
 (cd "$work/src/tests" && rm test_check_version.py test_docs.py test_mutation_report.py test_packaging.py)
 
 cd "$work/src"
+# Each test writes its own database, and the disk of a CI runner is slow. Use memory instead.
+if [ -d /dev/shm ]; then export TMPDIR=/dev/shm; fi
 if ! "$work/venv/bin/mutmut" run >"$work/log" 2>&1; then
   tail -c 3000 "$work/log" >&2
   exit 1
