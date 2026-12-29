@@ -1,0 +1,29 @@
+{% macro nav_item(endpoint, label, key) -%}
+<a href="{{ url_for(endpoint) }}" {% if section == key %}aria-current="page"{% endif %}>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg', v=build) }}#{{ key }}"/></svg>
+  <span>{{ label }}</span>
+</a>
+{%- endmacro %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Finanzas{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='icons.svg', v=build) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=build) }}">
+</head>
+<body>
+  <nav class="nav" aria-label="Principal">
+    {{ nav_item('home', 'Inicio', 'home') }}
+    {{ nav_item('transactions', 'Movimientos', 'transactions') }}
+    {{ nav_item('import_file', 'Importar', 'import') }}
+    {{ nav_item('more', 'Más', 'more') }}
+  </nav>
+  <main>
+    {% block content %}{% endblock %}
+    <footer>Versión {{ version }} · {{ build }}</footer>
+  </main>
+</body>
+</html>

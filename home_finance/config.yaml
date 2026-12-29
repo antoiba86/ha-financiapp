@@ -1,0 +1,16 @@
+name: Home Finance
+version: "0.1.0"
+slug: home_finance
+description: Personal finances from bank extracts, kept on your own Home Assistant
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+backup: cold
+ingress: true
+ingress_port: 8099
+panel_title: Finanzas
+panel_icon: mdi:finance
+panel_admin: true

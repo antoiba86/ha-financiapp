@@ -1,0 +1,22 @@
+{% set section = 'home' %}
+{% extends 'base.html' %}
+{% block content %}
+<h1>Inicio</h1>
+{% if accounts %}
+<section class="card">
+  <h2>Tus cuentas</h2>
+  <ul class="list">
+    {% for account in accounts %}
+    <li><span><strong>{{ account.name }}</strong><small>{{ account.bank }}</small></span></li>
+    {% endfor %}
+  </ul>
+</section>
+<p class="muted">Cuando puedas importar extractos, aquí verás el resumen del mes.</p>
+{% else %}
+<section class="card">
+  <h2>Empieza por tus cuentas</h2>
+  <p>Añade cada cuenta de la que vayas a importar extractos.</p>
+  <a class="button" href="{{ url_for('accounts') }}">Añadir una cuenta</a>
+</section>
+{% endif %}
+{% endblock %}

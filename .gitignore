@@ -1,0 +1,16 @@
+# Real data must never be committed
+/share/
+/samples/
+/.dev-data/
+*.db
+*.db-shm
+*.db-wal
+*.csv
+*.xls
+*.xlsx
+!/tests/fixtures/*
+
+__pycache__/
+.pytest_cache/
+.venv/
+.DS_Store

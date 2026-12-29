@@ -1,0 +1,33 @@
+{% set section = 'more' %}
+{% extends 'base.html' %}
+{% block title %}Cuentas · Finanzas{% endblock %}
+{% block content %}
+<h1>Cuentas</h1>
+{% if accounts %}
+<section class="card">
+  <ul class="list">
+    {% for account in accounts %}
+    <li>
+      <span><strong>{{ account.name }}</strong><small>{{ account.bank }}</small></span>
+      <details class="confirm">
+        <summary aria-label="Eliminar {{ account.name }}">Eliminar</summary>
+        <form method="post" action="{{ url_for('delete_account', account_id=account.id) }}">
+          <button class="danger">Sí, eliminar</button>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="card">
+  <h2>Añadir una cuenta</h2>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('create_account') }}">
+    <label>Nombre <input name="name" value="{{ form.name }}" maxlength="60" required placeholder="Cuenta común"></label>
+    <label>Banco <input name="bank" value="{{ form.bank }}" maxlength="60" required list="banks"></label>
+    <datalist id="banks"><option value="BBVA"><option value="Trade Republic"></datalist>
+    <button>Añadir cuenta</button>
+  </form>
+</section>
+{% endblock %}

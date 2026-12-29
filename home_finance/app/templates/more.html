@@ -1,0 +1,12 @@
+{% set section = 'more' %}
+{% extends 'base.html' %}
+{% block title %}Más · Finanzas{% endblock %}
+{% block content %}
+<h1>Más</h1>
+<section class="card">
+  <ul class="list links">
+    <li><a href="{{ url_for('accounts') }}"><span><strong>Cuentas</strong><small>Añadir o eliminar cuentas</small></span></a></li>
+    <li><a href="{{ url_for('diagnostics') }}"><span><strong>Diagnóstico</strong><small>Versión y pruebas de archivos</small></span></a></li>
+  </ul>
+</section>
+{% endblock %}

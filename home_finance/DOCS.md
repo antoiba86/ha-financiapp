@@ -1,0 +1,25 @@
+# Home Finance
+
+Personal finances from bank extracts. Everything stays on your Home Assistant.
+
+## Install
+
+1. In Home Assistant, go to **Settings → Apps → App store**, open the menu and select **Repositories**.
+2. Add `https://github.com/antoiba86/ha-financiapp`.
+3. Open **Home Finance** and select **Install**. The first build takes a few minutes and needs internet access.
+4. Start it and turn on **Show in sidebar**. It appears as **Finanzas** for administrators.
+
+## Update
+
+1. Select **Check for updates** in the App store menu, then update the app.
+2. Compare the build id at the bottom of any page with the expected one. If it differs, Home Assistant is still running old files.
+
+To print the expected build id, run this in the `home_finance` folder:
+
+```shell
+python3 -m app.version
+```
+
+## Data and backups
+
+Everything is stored in the app's `/data` folder and included in Home Assistant backups. The app stops briefly while a backup is made. Uninstalling the app can delete its data, so make a backup first.
