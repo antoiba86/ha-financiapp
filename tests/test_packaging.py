@@ -7,7 +7,13 @@ APP = Path(__file__).resolve().parent.parent / "home_finance"
 
 def test_packaging_rules():
     config = (APP / "config.yaml").read_text()
-    for line in ("init: false", "ingress: true", "ingress_port: 8099", "panel_admin: true", "backup: cold"):
+    for line in (
+        "init: false",
+        "ingress: true",
+        "ingress_port: 8099",
+        "panel_admin: true",
+        "backup: cold",
+    ):
         assert line in config.splitlines()
     assert "ports:" not in config and "host_network" not in config
     assert not (APP / "build.yaml").exists()
@@ -15,14 +21,17 @@ def test_packaging_rules():
 
 def test_changelog_has_the_current_version():
     version = next(
-        line.split('"')[1] for line in (APP / "config.yaml").read_text().splitlines()
+        line.split('"')[1]
+        for line in (APP / "config.yaml").read_text().splitlines()
         if line.startswith("version:")
     )
     assert f"## {version}\n" in (APP / "CHANGELOG.md").read_text()
 
 
 def test_dev_mode_is_not_in_the_image():
-    copied = [line for line in (APP / "Dockerfile").read_text().splitlines() if line.startswith("COPY")]
+    copied = [
+        line for line in (APP / "Dockerfile").read_text().splitlines() if line.startswith("COPY")
+    ]
     assert copied == [
         "COPY requirements.txt /tmp/requirements.txt",
         "COPY app /opt/home_finance/app",

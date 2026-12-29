@@ -24,7 +24,9 @@ def test_migrating_again_keeps_data(tmp_path):
 def test_failed_migration_leaves_nothing_behind(tmp_path):
     path = tmp_path / "finance.db"
     with pytest.raises(sqlite3.Error):
-        db.migrate(path, ["CREATE TABLE a (x);", "CREATE TABLE b (x); INSERT INTO missing VALUES (1);"])
+        db.migrate(
+            path, ["CREATE TABLE a (x);", "CREATE TABLE b (x); INSERT INTO missing VALUES (1);"]
+        )
     connection = db.connect(path)
     assert db.schema_version(connection) == 1
     tables = [row["name"] for row in connection.execute("SELECT name FROM sqlite_master")]

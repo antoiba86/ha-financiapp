@@ -30,7 +30,7 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def schema_version(connection: sqlite3.Connection) -> int:
-    return connection.execute("PRAGMA user_version").fetchone()[0]
+    return int(connection.execute("PRAGMA user_version").fetchone()[0])
 
 
 def migrate(path: Path, migrations: list[str] = MIGRATIONS) -> int:

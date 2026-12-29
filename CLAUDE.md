@@ -11,6 +11,8 @@ Personal finance app that runs as a Home Assistant app (formerly "add-on"). It i
 - Everything stays local: no cloud AI, no CDNs, no telemetry, no external fonts.
 - Before using an HA or Ollama API, check its current documentation.
 
+- How to work, test and write is in `.claude/rules/`. Follow those files. Run `bash ci/check.sh` before each push.
+
 ## Environment
 
 - Home Assistant runs on a 2013 laptop (amd64), so keep the app light.
@@ -39,6 +41,7 @@ Answers (December 2026): HA OS, so the Supervisor is available. Banks are BBVA (
 repository.yaml
 CLAUDE.md
 dev.py               # dev mode, outside the image
+ci/                  # checks and image test
 home_finance/
   config.yaml
   Dockerfile

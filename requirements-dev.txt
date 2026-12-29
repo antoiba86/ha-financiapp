@@ -1,2 +1,7 @@
 -r home_finance/requirements.txt
+hypothesis
+mypy
 pytest
+pytest-timeout
+ruff
+types-waitress

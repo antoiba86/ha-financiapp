@@ -39,7 +39,9 @@ def test_trailing_slash_does_not_redirect(client):
     assert client.get("/accounts/").status_code == 200
 
 
-@pytest.mark.parametrize("bad", ["//evil.example", "https://evil.example", '/a"onload=x', "/a/../b"])
+@pytest.mark.parametrize(
+    "bad", ["//evil.example", "https://evil.example", '/a"onload=x', "/a/../b"]
+)
 def test_invalid_ingress_paths_are_ignored(client, bad):
     html = client.get("/", headers={"X-Ingress-Path": bad}).get_data(as_text=True)
     assert 'href="/more"' in html
