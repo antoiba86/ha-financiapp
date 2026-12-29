@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- **Base image update.** The app uses the Home Assistant base image of December 2026.
+
 ## 0.2.0
 
 - **Bank file check.** The diagnostics page says how many transactions it can read in a BBVA or Trade
