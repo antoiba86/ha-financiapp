@@ -1,0 +1,8 @@
+# Used by ci/test-mutation.sh in a temporary folder that holds only app/ and tests/.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+timeout = 30
+
+[tool.mutmut]
+source_paths = ["app"]

@@ -110,8 +110,39 @@ def test_reads_old_excel_with_date_cells():
 
 def test_ambiguous_amounts_ask_the_user():
     table = read_table(csv("Fecha;Concepto;Importe", "04/02/2031;A;1.234", "04/02/2031;B;-2.500"))
-    with pytest.raises(AmbiguousAmountsError):
+    with pytest.raises(AmbiguousAmountsError) as error:
         detect_layout(table)
+    assert str(error.value) == "No está claro si los importes usan coma o punto para los decimales."
+
+
+@pytest.mark.parametrize(
+    ("header", "row", "message"),
+    [
+        ("Importe", "x", "Importe: no es un importe."),
+        ("Cargo;Abono", "x;", "Cargo: no es un importe."),
+        ("Cargo;Abono", ";x", "Abono: no es un importe."),
+        ("Cargo;Abono", ";", "Falta el importe."),
+        ("Importe", "", "Falta el importe."),
+        ("Importe;Saldo", "1,00;x", "Saldo: no es un importe."),
+        ("Importe;fee", "1,00;x", "Comisión: no es un importe."),
+        ("Importe;tax", "1,00;x", "Impuestos: no es un importe."),
+        ("Importe;Fecha valor", "1,00;x", "Fecha valor: no es una fecha."),
+    ],
+)
+def test_an_error_names_the_column(header, row, message):
+    extract = read(csv(f"Fecha;Concepto;{header}", f"04/02/2031;A;{row}"))
+    assert (extract.rows, extract.errors) == ([], [RowError(2, message)])
+
+
+def test_a_row_without_a_description_is_an_error():
+    extract = read(csv("Fecha;Concepto;Importe", "04/02/2031;;1,00"))
+    assert extract.errors == [RowError(2, "Falta el concepto.")]
+
+
+def test_a_blank_row_does_not_hide_the_rows_after_it():
+    extract = read(csv("Fecha;Concepto;Importe", "04/02/2031;A;1,00", ";;", "05/02/2031;B;2,00"))
+    assert [(row.line, row.amount_cents) for row in extract.rows] == [(2, 100), (4, 200)]
+    assert extract.errors == []
 
 
 def test_unknown_columns_ask_the_user():

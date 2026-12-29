@@ -19,6 +19,16 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+  - package-ecosystem: pip
+    directory: "/ci/mutation"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    ignore:
+      # mutmut 3.7.0 does not work with pytest 9.2. Remove this rule when it does.
+      - dependency-name: pytest
+        versions: [">=9.2"]
   - package-ecosystem: docker
     directory: "/home_finance"
     schedule:

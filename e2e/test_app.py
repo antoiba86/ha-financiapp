@@ -1,5 +1,8 @@
 """Use the app as a person does, on a phone and on a desktop."""
 
+import re
+from pathlib import Path
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -8,6 +11,7 @@ from extracts import bbva_xlsx, trade_republic_csv
 START = "/api/hassio_ingress/token/"
 NAV = ("Inicio", "Movimientos", "Importar", "Más")
 MIN_TOUCH = 44
+SCREENSHOTS = Path(__file__).resolve().parent.parent / "test-results" / "pages"
 
 
 @pytest.fixture(params=[(320, 640), (390, 844), (1280, 800)], ids=["small", "phone", "desktop"])
@@ -27,6 +31,10 @@ def app(request, page: Page):
 
 
 def check_layout(page: Page) -> None:
+    """Check the page and keep a picture of it, so that a person can look at it too."""
+    width = page.evaluate("window.innerWidth")
+    name = re.sub(r"\W+", "-", page.get_by_role("heading", level=1).inner_text().lower())
+    page.screenshot(path=SCREENSHOTS / f"{name}-{width}.png", full_page=True)
     sideways = page.evaluate(
         "document.documentElement.scrollWidth - document.documentElement.clientWidth"
     )
