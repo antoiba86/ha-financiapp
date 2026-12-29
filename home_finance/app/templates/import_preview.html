@@ -35,7 +35,7 @@
 {% if plan.errors %}
 <section class="card">
   <h2>Con error</h2>
-  <p>Estas filas no se importarán. La fila de totales del banco suele aparecer aquí.</p>
+  <p>Estas filas no se importarán.</p>
   <ul>{% for item in plan.errors[:shown] %}<li>Fila {{ item.line }}: {{ item.message }}</li>{% endfor %}</ul>
   {% if plan.errors|length > shown %}<p class="muted">Y {{ plan.errors|length - shown }} más.</p>{% endif %}
 </section>
