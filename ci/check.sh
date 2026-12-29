@@ -7,4 +7,5 @@ if [ -d .venv ]; then PATH="$PWD/.venv/bin:$PATH"; fi
 ruff check .
 ruff format --check .
 mypy
-pytest -q
+python3 ci/check_version.py
+pytest -q --cov --cov-report=term

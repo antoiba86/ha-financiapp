@@ -4,7 +4,8 @@
 - **Merge only when every check is green and the user approves.** A failure you did not cause is
   still yours to clear.
 - **Run `bash ci/check.sh` before each push.** CI is not the test runner. Run
-  `bash ci/test-image.sh` too when the Dockerfile, `run.sh` or the requirements change.
+  `bash ci/test-image.sh` too when the Dockerfile, `run.sh` or the requirements change, and
+  `bash ci/test-browser.sh` when a page changes.
 - **Review the diff before each push** and list the findings and fixes in the pull request.
 - **Read what a check produced.** A green step is not proof, and a pipe can hide a failure: use
   `set -o pipefail`.
@@ -25,4 +26,7 @@
   `home_finance/CHANGELOG.md`. It says what the user gets, not how it works.
 - Home Assistant offers an update only when `version` in `config.yaml` changes. Every change under
   `home_finance/` that ships needs a new version and a matching CHANGELOG section.
-- Never add an entry to a version that is already on `main`.
+- Never add an entry to a version that is already on `main`. `ci/check_version.py` checks this and
+  the new version.
+- A Dependabot pull request for `home_finance/` needs a new version too, so its check stays red
+  until someone adds one.

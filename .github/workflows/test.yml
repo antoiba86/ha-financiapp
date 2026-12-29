@@ -11,13 +11,31 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # ci/check_version.py compares with the base branch.
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -r home_finance/requirements.txt -r requirements-dev.txt
+      - run: bash ci/check.sh
+      - name: Show the coverage in the run summary
+        run: coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install -r requirements-dev.txt
-      - run: bash ci/check.sh
+      - run: pip install -r home_finance/requirements.txt -r requirements-dev.txt
+      - run: playwright install --with-deps chromium
+      - run: bash ci/test-browser.sh
 
   image:
     strategy:

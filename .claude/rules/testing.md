@@ -9,6 +9,8 @@
 - A known fault gets `xfail(strict=True)`, never a weaker assertion.
 - A missing test dependency fails the run. It never skips.
 - Fixtures are invented. Never copy a real extract, not even with values changed.
+- `e2e/` tests the real image in a browser at 320, 390 and 1280 px, through a stand-in for ingress.
+  Each new page gets a test there for its main action and its layout.
 - `ci/test-image.sh` tests what unit tests cannot: the real image, its startup, the ingress address
   and data that survives a new container. Emulated amd64 on an ARM Mac crashes at random, so trust
   the CI result for amd64.
