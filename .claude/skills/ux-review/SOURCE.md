@@ -13,3 +13,8 @@ https://github.com/crowecawcaw/ux-skills at commit `b772a0945bbe1918ccf919ea95a5
   phone app. The surface type is `dashboard` or `list`. The tone words are calm, clear, functional.
 - **Widths.** Review 320, 390 and 1200 px, in light and dark mode.
 - **Subagents.** Ask the user before you start any.
+
+## License
+
+The upstream repository has no license file. The MIT license of this repository does not cover this
+directory.
