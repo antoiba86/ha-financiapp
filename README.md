@@ -27,6 +27,8 @@ bash ci/check.sh           # lint, types and tests
 bash ci/test-image.sh      # image test, needs Docker
 .venv/bin/playwright install chromium
 bash ci/test-browser.sh    # browser test on the image, needs Docker
+bash ci/test-mutation.sh   # breaks the app and counts what the tests catch
+bash ci/check-prose.sh     # writing of the user documents, needs Docker
 ```
 
 Never add real bank data to this repository. Test data is invented.
