@@ -85,3 +85,7 @@ def test_format_and_parse_round_trip(cents):
 @given(CENTS)
 def test_numeric_cells_round_trip(cents):
     assert parse_amount(cents / 100) == cents
+
+
+def test_zero_has_no_sign():
+    assert format_amount(0) == "0,00\N{NO-BREAK SPACE}€"

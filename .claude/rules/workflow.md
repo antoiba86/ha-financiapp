@@ -5,7 +5,9 @@
   still yours to clear.
 - **Run `bash ci/check.sh` before each push.** CI is not the test runner. Run
   `bash ci/test-image.sh` too when the Dockerfile, `run.sh` or the requirements change, and
-  `bash ci/test-browser.sh` when a page changes.
+  `bash ci/test-browser.sh` when a page changes. Run `bash ci/test-mutation.sh` when code in
+  `home_finance/app/` changes, and `bash ci/check-prose.sh` when the README, `DOCS.md` or the
+  CHANGELOG change.
 - **Review the diff before each push** and list the findings and fixes in the pull request.
 - **Read what a check produced.** A green step is not proof, and a pipe can hide a failure: use
   `set -o pipefail`.
