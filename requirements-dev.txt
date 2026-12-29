@@ -4,4 +4,7 @@ mypy
 pytest
 pytest-timeout
 ruff
+types-openpyxl
 types-waitress
+types-xlrd
+xlwt

@@ -1,6 +1,6 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["home_finance", "."]
+pythonpath = ["home_finance", "tests"]
 timeout = 30
 
 [tool.mypy]
@@ -17,7 +17,7 @@ line-length = 100
 select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "S", "DTZ"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "conftest"]
+known-first-party = ["app", "conftest", "extracts"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]

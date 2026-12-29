@@ -115,6 +115,8 @@ Ticket statuses: `queued`, `processing`, `needs_review`, `confirmed`, `failed`.
 
 **Bank ids.** When the bank gives a stable transaction id, use it instead. Trade Republic's `transaction_id` is stable between exports; BBVA has none but always gives the balance.
 
+**Trade Republic amounts.** `tax` and `fee` are separate columns. For tax, the money that moves is `amount` plus `tax`. No sample has a fee yet.
+
 **Undo.** Warn when a later batch skipped rows as duplicates of the batch being undone.
 
 **Merchant names.** Clean them per row type and drop changing references such as direct debit numbers, so recurring charges group together.

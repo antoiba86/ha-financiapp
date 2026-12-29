@@ -5,6 +5,7 @@ import pytest
 
 from app.main import MAX_UPLOAD_BYTES, create_app
 from conftest import INGRESS_PATH
+from extracts import bbva_xlsx, trade_republic_csv
 
 PAGES = ["/", "/transactions", "/import", "/more", "/accounts", "/diagnostics", "/missing"]
 
@@ -110,3 +111,16 @@ def test_too_large_upload(client):
 def test_nothing_is_loaded_from_outside(client):
     policy = client.get("/").headers["Content-Security-Policy"]
     assert "default-src 'self'" in policy and "http" not in policy
+
+
+def test_diagnostics_describes_an_extract_without_its_contents(client):
+    def upload(data, name):
+        page = client.post("/diagnostics/upload", data={"file": (io.BytesIO(data), name)})
+        return page.get_data(as_text=True)
+
+    page = upload(bbva_xlsx(), "bbva.xlsx")
+    assert "<dt>Movimientos</dt><dd>3</dd>" in page
+    assert "del 01/02/2031 al 04/02/2031" in page
+    assert "Cafe" not in page and "2,50" not in page
+    assert "Fila 5: Falta la fecha." in upload(trade_republic_csv(), "tr.csv")
+    assert "Los PDF no se pueden importar" in upload(b"%PDF-1.7", "a.pdf")
