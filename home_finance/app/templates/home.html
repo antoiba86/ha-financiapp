@@ -5,9 +5,9 @@
 {% if accounts %}
 <section class="card">
   <h2>Tus cuentas</h2>
-  <ul class="list">
+  <ul class="list links">
     {% for account in accounts %}
-    <li><span><strong>{{ account.name }}</strong><small>{{ account.bank }}</small></span></li>
+    <li><a href="{{ url_for('transactions', account=account.id) }}"><span><strong>{{ account.name }}</strong><small>{{ account.bank }}</small></span></a></li>
     {% endfor %}
   </ul>
 </section>

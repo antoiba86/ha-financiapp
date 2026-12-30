@@ -2,17 +2,53 @@
 {% extends 'base.html' %}
 {% from 'rows.html' import movement %}
 {% block title %}Movimientos · Finanzas{% endblock %}
+{% macro page_link(number, text) %}<a class="more" href="{{ url_for('transactions', account=filters.account_id, month=filters.month, page=number) }}">{{ text }}</a>{% endmacro %}
 {% block content %}
 <h1>Movimientos</h1>
+{% if months %}
+<form class="card filters" method="get" action="{{ url_for('transactions') }}">
+  <label>Cuenta
+    <select name="account">
+      <option value="">Todas las cuentas</option>
+      {% for account in accounts %}<option value="{{ account.id }}" {% if account.id == filters.account_id %}selected{% endif %}>{{ account.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Mes
+    <select name="month">
+      <option value="">Todos los meses</option>
+      {% for month in months %}<option value="{{ month }}" {% if month == filters.month %}selected{% endif %}>{{ month|month }}</option>{% endfor %}
+    </select>
+  </label>
+  <button>Ver</button>
+</form>
+<section class="card">
+  <dl>
+    <dt>Movimientos</dt><dd>{{ totals.count }}</dd>
+    <dt>Entradas</dt><dd>{{ totals.in_cents|money }}</dd>
+    <dt>Salidas</dt><dd>{{ totals.out_cents|money }}</dd>
+  </dl>
+  {% if several %}<p class="muted">Pasar dinero entre tus cuentas cuenta aquí como salida y como entrada.</p>{% endif %}
+</section>
 <section class="card">
   {% if rows %}
   <ul class="list">
-    {% for row in rows %}<li>{{ movement(row.booked_on, row.raw_description, row.bank_name, row.amount_cents) }}</li>{% endfor %}
+    {% for row in rows %}<li>{{ movement(row.booked_on, row.raw_description, row.bank_name, row.amount_cents, row.account if several) }}</li>{% endfor %}
   </ul>
-  {% if total > rows|length %}<p class="muted">Aquí ves los {{ rows|length }} últimos, de {{ total }}.</p>{% endif %}
   {% else %}
-  <p>Todavía no hay movimientos.</p>
-  <a class="button" href="{{ url_for('import_file') }}">Importar un extracto</a>
+  <p>No hay movimientos con estos filtros.</p>
+  {% endif %}
+  {% if pages > 1 %}
+  <nav class="pages" aria-label="Páginas">
+    {% if page > 1 %}{{ page_link(page - 1, 'Más recientes') }}{% endif %}
+    <span class="muted">Página {{ page }} de {{ pages }}</span>
+    {% if page < pages %}{{ page_link(page + 1, 'Más antiguos') }}{% endif %}
+  </nav>
   {% endif %}
 </section>
+{% else %}
+<section class="card">
+  <p>Todavía no hay movimientos.</p>
+  <a class="button" href="{{ url_for('import_file') }}">Importar un extracto</a>
+</section>
+{% endif %}
 {% endblock %}

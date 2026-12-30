@@ -32,6 +32,13 @@ The app marks a row as repeated when the account already has it. If the row is a
 
 To undo an import, open it in **Importar** and select **Deshacer esta importación**.
 
+## See your transactions
+
+1. Open **Movimientos**, or select an account in **Inicio**.
+2. Select an account and a month, then select **Ver**.
+
+The totals are for the account and the month that you select. If you see all the accounts together, money that you move between them counts as money out and as money in.
+
 ## Data and backups
 
 Everything is stored in the app's `/data` folder and included in Home Assistant backups. The app stops briefly while a backup is made. Uninstalling the app can delete its data, so make a backup first.
