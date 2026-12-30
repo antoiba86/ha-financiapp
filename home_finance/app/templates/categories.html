@@ -1,0 +1,41 @@
+{% set section = 'more' %}
+{% extends 'base.html' %}
+{% from 'rows.html' import plural %}
+{% block title %}Categorías · Finanzas{% endblock %}
+{% macro fields(name='', chosen='expense') %}
+<label>Nombre <input name="name" value="{{ name }}" maxlength="40" required autocomplete="off"></label>
+<label>Tipo
+  <select name="kind">
+    {% for kind, label in kinds.items() %}<option value="{{ kind }}"{% if kind == chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro %}
+{% block content %}
+<h1>Categorías</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% for kind, label in kinds.items() %}
+<section class="card">
+  <h2>{{ label }}</h2>
+  {% for category in categories if category.kind == kind %}
+  <details class="row">
+    <summary><span>{{ category.name }}</span><small>{{ plural(category.used, 'movimiento', 'movimientos') }}</small></summary>
+    <form method="post" action="{{ url_for('update_category', category_id=category.id) }}">
+      {{ fields(category.name, category.kind) }}
+      <button>Guardar</button>
+    </form>
+    <form method="post" action="{{ url_for('delete_category', category_id=category.id) }}">
+      <p class="muted">Si la eliminas, sus movimientos se quedan sin categoría y se borran sus reglas.</p>
+      <button class="danger">Eliminar {{ category.name }}</button>
+    </form>
+  </details>
+  {% endfor %}
+</section>
+{% endfor %}
+<section class="card">
+  <h2>Nueva categoría</h2>
+  <form method="post" action="{{ url_for('create_category') }}">
+    {{ fields() }}
+    <button>Añadir categoría</button>
+  </form>
+</section>
+{% endblock %}

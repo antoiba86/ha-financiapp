@@ -1,0 +1,26 @@
+{% set section = 'transactions' %}
+{% extends 'base.html' %}
+{% block title %}Traspasos · Finanzas{% endblock %}
+{% macro side(label, account, name, day) %}<dt>{{ label }}</dt><dd>{{ account }}<small>{{ name }} · {{ day|day }}</small></dd>{% endmacro %}
+{% block content %}
+<h1>Traspasos</h1>
+{% if pairs %}
+<p>¿Has pasado este dinero de una cuenta tuya a otra? Los traspasos no cuentan como gastos ni ingresos.</p>
+{% for pair in pairs %}
+<section class="card">
+  <h2>{{ pair.amount_cents|money }}</h2>
+  <dl>
+    {{ side('Sale de', pair.out_account, pair.out_name, pair.out_on) }}
+    {{ side('Entra en', pair.in_account, pair.in_name, pair.in_on) }}
+  </dl>
+  <form class="actions" method="post" action="{{ url_for('answer_transfer', out_id=pair.out_id, in_id=pair.in_id) }}">
+    <button name="answer" value="yes">Sí, es un traspaso</button>
+    <button name="answer" value="no" class="secondary">No</button>
+  </form>
+</section>
+{% endfor %}
+{% else %}
+<section class="card"><p>No hay posibles traspasos por revisar.</p></section>
+{% endif %}
+<a class="more" href="{{ url_for('transactions') }}">Volver a los movimientos</a>
+{% endblock %}

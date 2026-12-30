@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- **Categories.** Each transaction gets a category from the shop or the type of movement. Open a
+  transaction to change it, for that one or for every transaction of the shop.
+- **Clean shop names.** The branches of a chain have one name, and the changing numbers are gone. The
+  text from the bank stays in the detail of the transaction.
+- **Rules.** In **Más → Reglas**, give a category to every transaction that contains some words.
+- **Transfers and cash.** Money moved between your accounts or withdrawn does not count as spending or
+  income. The app suggests pairs that look like a transfer, and you decide.
+- **Your own categories.** Add, rename or delete categories in **Más → Categorías**.
+
 ## 0.3.2
 
 - **Transactions by account and month.** Select an account and a month in **Movimientos** to see

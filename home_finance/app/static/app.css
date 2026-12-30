@@ -48,10 +48,18 @@ button.danger { color: var(--card); background: var(--danger); }
 .confirm summary::-webkit-details-marker { display: none; }
 
 .check { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 0; font-weight: 400; }
+form > .check { margin-bottom: 12px; }
 .check span:first-of-type { flex: 1; }
 .check input { flex: none; width: 24px; min-height: 24px; margin: 0; accent-color: var(--accent); }
 progress { display: block; width: 100%; height: 8px; margin-bottom: 12px; accent-color: var(--accent); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 4px; }
+.links a > span:first-child { flex: 1; }
+.links a .amount { margin: 0 12px; }
+.notice { display: flex; align-items: center; min-height: 48px; color: var(--accent); font-weight: 600; }
+.row { border-top: 1px solid var(--line); }
+.row > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; }
+.row > summary span { flex: 1; }
+.row form { margin: 0 0 16px; }
 .pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: 8px; }
 .more { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
 details.card > summary, details.undo > summary, form details > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
@@ -59,6 +67,7 @@ details > summary::before { content: "›"; width: 1.2em; font-size: 1.3em; }
 details[open] > summary::before { content: "⌄"; }
 .confirm > summary::before { content: none; }
 details.undo > summary { color: var(--danger); }
+summary small { font-weight: 400; }
 form details { margin-bottom: 12px; }
 
 dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
@@ -70,8 +79,8 @@ dl + p { margin-top: 12px; }
   form > button, .card > .button, main > .button, .actions form { width: 100%; }
 }
 @media (min-width: 720px) {
-  .filters { display: flex; align-items: end; gap: 16px; }
-  .filters label { flex: 1; margin: 0; }
+  .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+  .filters label { flex: 1 1 180px; margin: 0; }
   .nav { position: sticky; inset: 0 0 auto; justify-content: center; border-top: 0; border-bottom: 1px solid var(--line); padding: 0; }
   .nav a { flex: 0 1 150px; min-height: 52px; flex-direction: row; gap: 8px; font-size: .95rem; }
   .nav a[aria-current] { box-shadow: inset 0 -3px var(--accent); }

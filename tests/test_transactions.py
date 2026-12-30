@@ -4,6 +4,7 @@ import pytest
 from test_import import text
 
 from app import db, transactions
+from app.categorise import classify_new
 from app.dates import format_month
 from conftest import INGRESS_PATH
 
@@ -25,18 +26,20 @@ def stored(client, tmp_path):
         "VALUES (?, ?, ?, ?)",
         ROWS,
     )
+    classify_new(connection)
+    connection.execute("UPDATE transactions SET merchant = raw_description")
     yield connection
     connection.close()
 
 
 def names(page):
-    return re.findall(r"<li> ?<span><strong>(.*?)</strong>", page)
+    return re.findall(r"<li><a [^>]*><span><strong>(.*?)</strong>", page)
 
 
 def totals(page):
     return tuple(
         re.search(rf"<dt>{name}</dt><dd>(.*?)</dd>", page)[1]
-        for name in ("Movimientos", "Entradas", "Salidas")
+        for name in ("Movimientos", "Ingresos", "Gastos")
     )
 
 
@@ -64,6 +67,9 @@ def test_the_form_remembers_the_filters(client, stored):
     assert '<option value="2" selected>Ahorro</option>' in page
     assert '<option value="2031-02" selected>Febrero 2031</option>' in page
     assert page.count(" selected>") == 2
+    assert "Filtrar<small>Ahorro · Febrero 2031 · Todas las categorías</small>" in page
+    page = text(client.get("/transactions?category=none"))
+    assert "Filtrar<small>Todas las cuentas · Todos los meses · Sin categoría</small>" in page
     months = re.findall(r'<option value="(\d{4}-\d\d)"', page)
     assert months == ["2031-02", "2031-01", "2029-12"]
 
@@ -75,22 +81,19 @@ def test_a_month_without_transactions_in_the_account(client, stored):
 
 
 def test_the_account_is_named_only_when_all_are_shown(client, stored):
-    note = "Pasar dinero entre tus cuentas cuenta aquí como salida y como entrada."
     together = text(client.get("/transactions"))
-    assert "<small>10/02/2031</small><small>Ahorro</small>" in together
-    assert note in together
+    assert "<small>10/02/2031 · Sin categoría</small><small>Ahorro</small>" in together
     one = text(client.get("/transactions?account=2"))
     assert "<small>Ahorro</small>" not in one
-    assert note not in one
 
 
 def test_the_pages_keep_the_filters_and_reach_every_row(client, stored, monkeypatch):
-    monkeypatch.setattr("app.main.PAGE_SIZE", 2)
+    monkeypatch.setattr("app.category_routes.PAGE_SIZE", 2)
     monkeypatch.setattr(transactions, "PAGE_SIZE", 2)
     first = text(client.get("/transactions?account=1"))
     assert names(first) == [ROWS[2][3], ROWS[1][3]]
     assert "Página 1 de 2" in first and "Más recientes" not in first
-    older = f'href="{INGRESS_PATH}/transactions?account=1&amp;page=2">Más antiguos</a>'
+    older = f'href="{INGRESS_PATH}/transactions?page=2&amp;account=1">Más antiguos</a>'
     assert older in first
     second = text(client.get("/transactions?account=1&page=2"))
     assert names(second) == [ROWS[0][3]]

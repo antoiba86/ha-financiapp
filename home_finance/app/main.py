@@ -1,7 +1,6 @@
 """Flask app and routes."""
 
 import logging
-import math
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -9,14 +8,14 @@ from pathlib import Path
 from flask import Flask, Response, abort, g, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response as BaseResponse
 
-from . import db, import_routes
+from . import category_routes, db, import_routes
+from .categorise import classify_new
 from .dates import format_date, format_month
 from .import_reader import ImportReader
 from .importers.extract import LayoutError, detect_layout, parse_extract
 from .importers.readers import ReadError, read_table
 from .ingress import INGRESS_IP, IngressPrefix
 from .money import format_amount
-from .transactions import PAGE_SIZE, add_up, list_months, list_page, read_filters
 from .version import app_version, build_id
 
 PORT = 8099
@@ -42,6 +41,7 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     files.mkdir(exist_ok=True)
     database = data_dir / "finance.db"
     db.migrate(database)
+    classify_stored(database)
 
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
@@ -107,32 +107,7 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     def home() -> str:
         return render_template("home.html", accounts=account_list())
 
-    @app.get("/transactions")
-    def transactions() -> str:
-        connection = get_db()
-        accounts = account_list()
-        months = list_months(connection)
-        filters = read_filters(
-            request.args.get("account"),
-            request.args.get("month"),
-            {account["id"] for account in accounts},
-            months,
-        )
-        totals = add_up(connection, filters)
-        pages = max(1, math.ceil(totals.count / PAGE_SIZE))
-        page = min(max(1, request.args.get("page", 1, type=int)), pages)
-        return render_template(
-            "transactions.html",
-            accounts=accounts,
-            months=months,
-            filters=filters,
-            totals=totals,
-            rows=list_page(connection, filters, page),
-            page=page,
-            pages=pages,
-            several=filters.account_id is None and len(accounts) > 1,
-        )
-
+    category_routes.register(app, get_db)
     reader = ImportReader(database)
     app.extensions["import_reader"] = reader
     import_routes.register(app, get_db, files, reader)
@@ -214,6 +189,16 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
         }
 
     return app
+
+
+def classify_stored(database: Path) -> None:
+    """Classify the transactions that an older version stored."""
+    connection = db.connect(database)
+    try:
+        with db.transaction(connection):
+            classify_new(connection)
+    finally:
+        connection.close()
 
 
 def describe_extract(data: bytes) -> dict[str, object]:

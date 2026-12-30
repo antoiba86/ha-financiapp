@@ -1,0 +1,13 @@
+{% macro target_options(categories, chosen=none, special=true) %}
+{% for kind, label in kinds.items() %}
+<optgroup label="{{ label }}">
+  {% for category in categories if category.kind == kind %}<option value="{{ category.id }}"{% if chosen == category.id|string %} selected{% endif %}>{{ category.name }}</option>{% endfor %}
+</optgroup>
+{% endfor %}
+<optgroup label="No es gasto ni ingreso">
+  {% for value, label in type_names.items() %}<option value="{{ value }}"{% if chosen == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+</optgroup>
+{% endmacro %}
+{% macro target_name(row) -%}
+{{ type_names.get(row.type) or row.category or 'Sin categoría' }}
+{%- endmacro %}

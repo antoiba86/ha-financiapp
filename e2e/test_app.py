@@ -64,7 +64,7 @@ def test_every_page_opens_and_fits(app: Page):
         expect(app.get_by_role("heading", level=1)).to_have_text(link)
         expect(app.locator("nav [aria-current=page]")).to_have_text(link)
         check_layout(app)
-    for link in ("Cuentas", "Diagnóstico"):
+    for link in ("Cuentas", "Categorías", "Reglas", "Traspasos", "Diagnóstico"):
         app.get_by_role("navigation").get_by_role("link", name="Más").click()
         app.get_by_role("link", name=link).click()
         expect(app.get_by_role("heading", level=1)).to_have_text(link)
@@ -140,10 +140,12 @@ def test_import_and_undo(app: Page):
     go_to(app, "Movimientos")
     expect(app.get_by_role("listitem")).to_have_count(3)
     check_layout(app)
+    app.locator("summary", has_text="Filtrar").click()
+    check_layout(app, "filtros")
     app.locator("select[name=account]").select_option(label=account)
     app.locator("select[name=month]").select_option(label="Febrero 2031")
     app.get_by_role("button", name="Ver").click()
-    expect(app).to_have_url(re.compile(r"account=\d+&month=2031-02$"))
+    expect(app).to_have_url(re.compile(r"account=\d+&month=2031-02&category=$"))
     expect(app.get_by_role("listitem")).to_have_count(3)
     check_layout(app, "movimientos filtrados")
     go_to(app, "Inicio")
@@ -222,6 +224,81 @@ def test_a_long_file_shows_its_progress(app: Page, long_extract):
     item.locator("summary").click()
     item.get_by_role("button", name="Sí, eliminar").click()
     expect(item).to_have_count(0)
+
+
+def add_account(page: Page, name: str) -> None:
+    go_to(page, "Más", "Cuentas")
+    page.get_by_label("Nombre").fill(name)
+    page.get_by_label("Banco").fill("Banco falso")
+    page.get_by_role("button", name="Añadir cuenta").click()
+
+
+def test_categories_rules_and_transfers(app: Page):
+    accounts = {
+        "Cuenta A": "04/02/2031;Tienda inventada 12345;-3,50\n"
+        "05/02/2031;Tienda inventada 67890;-1,00\n06/02/2031;Envío a ahorro;-50,00\n",
+        "Cuenta B": "07/02/2031;Llega de la otra;50,00\n",
+    }
+    for account, rows in accounts.items():
+        add_account(app, account)
+        upload(app, account, "a.csv", f"Fecha;Concepto;Importe\n{rows}".encode())
+        app.get_by_role("button", name="Importar").click()
+        expect_heading(app, "Importación")
+
+    # One change for every transaction of the shop.
+    go_to(app, "Movimientos")
+    shop = app.get_by_role("link", name="Tienda Inventada")
+    expect(shop).to_have_count(2)
+    check_layout(app, "movimientos con traspaso")
+    shop.first.click()
+    check_layout(app)
+    app.locator("select[name=target]").select_option(label="Ocio")
+    app.get_by_role("button", name="Guardar").click()
+    expect(shop.filter(has_text="Ocio")).to_have_count(2)
+
+    app.get_by_role("link", name="1 posible traspaso").click()
+    check_layout(app, "posible traspaso")
+    app.get_by_role("button", name="Sí, es un traspaso").click()
+    expect(app.get_by_text("No hay posibles traspasos por revisar.")).to_be_visible()
+    go_to(app, "Movimientos")
+    app.locator("summary", has_text="Filtrar").click()
+    app.locator("select[name=category]").select_option(label="Traspasos")
+    app.get_by_role("button", name="Ver").click()
+    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
+    check_layout(app, "movimientos traspasos")
+
+    go_to(app, "Más", "Reglas")
+    app.get_by_label("Palabras").fill("tienda inventada")
+    app.locator("select[name=target]").select_option(label="Ropa")
+    app.get_by_role("button", name="Añadir regla").click()
+    rules = app.get_by_role("main").get_by_role("listitem")
+    expect(rules).to_have_count(2)
+    expect(rules.first).to_contain_text("Ropa")
+    check_layout(app, "reglas guardadas")
+    for left in (1, 0):
+        rules.first.locator("summary").click()
+        rules.first.get_by_role("button", name="Sí, eliminar").click()
+        expect(rules).to_have_count(left)
+
+    go_to(app, "Más", "Categorías")
+    app.get_by_label("Nombre").last.fill("Mascotas")
+    app.get_by_role("button", name="Añadir categoría").click()
+    app.locator("summary", has_text="Mascotas").click()
+    check_layout(app, "categoría abierta")
+    app.get_by_role("button", name="Eliminar Mascotas").click()
+    expect(app.locator("summary", has_text="Mascotas")).to_have_count(0)
+
+    for account in accounts:
+        go_to(app, "Importar")
+        app.get_by_role("link", name=account).first.click()
+        app.get_by_text("Deshacer esta importación").click()
+        app.get_by_role("button", name="Sí, deshacer").click()
+        expect_heading(app, "Importar")
+        go_to(app, "Más", "Cuentas")
+        item = app.get_by_role("listitem").filter(has_text=account)
+        item.locator("summary").click()
+        item.get_by_role("button", name="Sí, eliminar").click()
+        expect(item).to_have_count(0)
 
 
 def test_download(app: Page):

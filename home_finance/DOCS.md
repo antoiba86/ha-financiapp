@@ -35,9 +35,17 @@ To undo an import, open it in **Importar** and select **Deshacer esta importaci�
 ## See your transactions
 
 1. Open **Movimientos**, or select an account in **Inicio**.
-2. Select an account and a month, then select **Ver**.
+2. Open **Filtrar**, select an account, a month and a category, then select **Ver**.
 
-The totals are for the account and the month that you select. If you see all the accounts together, money that you move between them counts as money out and as money in.
+The totals are for what you select. Transfers and withdrawn cash have their own figures, because they are not spending or income. A refund makes the spending smaller.
+
+## Categories and rules
+
+To change a category, open the transaction, select the category and select **Guardar**. To use it for every transaction of that shop, leave **Usarla siempre** selected. This adds a rule.
+
+To add a rule for some words of the bank text, go to **Más → Reglas**. The newest rule wins. A rule never changes a transaction that you changed by hand.
+
+When the same amount leaves one account and enters another within 5 days, **Movimientos** shows a possible transfer. Open it to accept or refuse each pair.
 
 ## Data and backups
 
