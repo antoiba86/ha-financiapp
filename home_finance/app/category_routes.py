@@ -3,29 +3,34 @@
 import math
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from flask import Flask, abort, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
-from . import categorise
+from . import categorise, dates, imports
 from .categorise import NORMAL, Target
-from .dates import format_month
 from .importers.columns import normalise
 from .merchants import CASH, TRANSFER
+from .periods import LAST_MONTHS, format_period, month_of, period_dates, shift_month
+from .reports import compare, spending_by_category, spending_by_month
 from .transactions import (
     PAGE_SIZE,
     SPECIAL_CATEGORIES,
     Filters,
     add_up,
+    export_csv,
     find_transaction,
     list_months,
     list_page,
+    list_years,
     read_filters,
 )
 
 MAX_NAME_LENGTH = 40
 MIN_RULE_LENGTH = 3
+RECENT = 5
 KINDS = {"expense": "Gastos", "income": "Ingresos"}
 TYPES = {TRANSFER: "Traspaso", CASH: "Efectivo sacado"}
 
@@ -35,6 +40,8 @@ Page = str | tuple[str, int] | Response
 def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
     app.jinja_env.globals["type_names"] = TYPES
     app.jinja_env.globals["kinds"] = KINDS
+    app.jinja_env.globals["last_months"] = list(LAST_MONTHS)
+    app.jinja_env.filters["period"] = format_period
 
     def account_names() -> list[sqlite3.Row]:
         return get_db().execute("SELECT id, name FROM accounts ORDER BY name").fetchall()
@@ -46,6 +53,7 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
             {account["id"] for account in account_names()},
             list_months(connection),
             {category["id"] for category in categorise.list_categories(connection)},
+            dates.today(),
         )
 
     def read_target() -> Target | None:
@@ -58,11 +66,55 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
         ids = {str(row["id"]): row["id"] for row in categorise.list_categories(get_db())}
         return Target(NORMAL, ids[value]) if value in ids else None
 
+    @app.get("/")
+    def home() -> str:
+        connection = get_db()
+        accounts = connection.execute(
+            "SELECT id, name, bank, (SELECT max(booked_on) FROM transactions "
+            "WHERE account_id = accounts.id) AS last_on FROM accounts ORDER BY name"
+        ).fetchall()
+        months = list_months(connection)
+        if not months:
+            return render_template("home.html", accounts=accounts, months=months)
+        today = dates.today()
+        this_month = month_of(today)
+        newest, oldest = max(months[0], this_month), months[-1]
+        # The arrows can reach a month without transactions, so every month between is valid.
+        reachable = [newest]
+        while reachable[-1] > oldest:
+            reachable.append(shift_month(reachable[-1], -1))
+        period = request.args.get("month", "")
+        if period not in {*reachable, *list_years(months), *LAST_MONTHS}:
+            period = this_month if this_month in months else months[0]
+        first, last = period_dates(period, today)
+        filters = Filters(month=period, first=first, last=last)
+        single = period in reachable
+        totals = add_up(connection, filters)
+        by_month = [] if single else spending_by_month(connection, filters)
+        return render_template(
+            "home.html",
+            accounts=accounts,
+            months=months,
+            years=list_years(months),
+            period=period,
+            older=shift_month(period, -1) if single and period > oldest else None,
+            newer=shift_month(period, 1) if single and period < newest else None,
+            totals=totals,
+            comparison=compare(connection, period, totals, today),
+            by_category=spending_by_category(connection, filters),
+            by_month=by_month,
+            rows=list_page(connection, filters, 1)[:RECENT],
+            suggested=len(categorise.suggest_transfers(connection)),
+            uncategorised=add_up(connection, replace(filters, category="none")).count,
+            drafts=len(imports.list_drafts(connection)),
+        )
+
     @app.get("/transactions")
     def transactions() -> str:
         connection = get_db()
         accounts = account_names()
         filters = current_filters()
+        months = list_months(connection)
         totals = add_up(connection, filters)
         pages = max(1, math.ceil(totals.count / PAGE_SIZE))
         page = min(max(1, request.args.get("page", 1, type=int)), pages)
@@ -72,14 +124,15 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
             {str(row["id"]): row["name"] for row in accounts}.get(
                 filters.account or "", "Todas las cuentas"
             ),
-            format_month(filters.month) if filters.month else "Todos los meses",
+            format_period(filters.month) if filters.month else "Todas las fechas",
             names.get(filters.category or "", "Todas las categorías"),
         ]
         return render_template(
             "transactions.html",
             shown=shown,
             accounts=accounts,
-            months=list_months(connection),
+            months=months,
+            years=list_years(months),
             categories=categories,
             special=SPECIAL_CATEGORIES,
             filters=filters,
@@ -89,6 +142,14 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
             pages=pages,
             several=filters.account is None and len(accounts) > 1,
             suggested=len(categorise.suggest_transfers(connection)),
+        )
+
+    @app.get("/transactions/export")
+    def export_transactions() -> Response:
+        return Response(
+            "\ufeff" + export_csv(get_db(), current_filters()),
+            mimetype="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="movimientos.csv"'},
         )
 
     def transaction_page(transaction_id: int, error: str | None = None) -> str:

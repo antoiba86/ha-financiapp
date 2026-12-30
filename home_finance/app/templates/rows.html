@@ -11,3 +11,10 @@
 {%- if batch.skipped %}, {{ plural(batch.skipped, 'repetido', 'repetidos') }}{% endif %}
 {%- if batch.error_count %}, {{ batch.error_count }} con error{% endif %}
 {%- endmacro %}
+{% macro bar(item, name, link, share=false) -%}
+<li><a href="{{ link }}">
+  <span class="bar-text"><span>{{ name }}</span><span class="amount">{{ item.cents|money }}</span></span>
+  <svg aria-hidden="true"><rect width="100%" height="100%" rx="4" class="track"/><rect width="{{ item.width }}%" height="100%" rx="4"/></svg>
+  {% if share %}<small>{{ item.share }} % de los gastos</small>{% endif %}
+</a></li>
+{%- endmacro %}

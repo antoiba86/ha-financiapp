@@ -11,3 +11,14 @@
 {% macro target_name(row) -%}
 {{ type_names.get(row.type) or row.category or 'Sin categoría' }}
 {%- endmacro %}
+{% macro period_options(months, years, chosen) %}
+<optgroup label="Varios meses">
+  {% for value in last_months + years %}<option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ value|period }}</option>{% endfor %}
+</optgroup>
+<optgroup label="Un mes">
+  {% for value in months %}<option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ value|period }}</option>{% endfor %}
+</optgroup>
+{% endmacro %}
+{% macro transaction_link(row, arguments, with_account) %}
+<li><a href="{{ url_for('transaction_detail', transaction_id=row.id, **arguments) }}"><span><strong>{{ row.merchant }}</strong><small>{{ row.booked_on|day }} · {{ target_name(row) }}</small>{% if with_account %}<small>{{ row.account }}</small>{% endif %}</span><span class="amount">{{ row.amount_cents|money }}</span></a></li>
+{% endmacro %}

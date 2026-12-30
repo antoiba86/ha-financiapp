@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- **Home page of the month.** **Inicio** shows your spending, your income and the difference with the
+  same days of the previous month. It also lists what you have to review.
+- **Spending by category.** A bar shows how much goes to each category. Select a bar to see its
+  transactions.
+- **Longer periods.** See 3, 6 or 12 months or a complete year, with the spending of each month and
+  the average.
+- **Search.** In **Movimientos**, search a shop, a text of the bank or an amount.
+- **Download.** Save the transactions that you see as a CSV file for a spreadsheet.
+
 ## 0.4.0
 
 - **Categories.** Each transaction gets a category from the shop or the type of movement. Open a

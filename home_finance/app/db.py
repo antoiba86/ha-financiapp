@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from .importers.columns import normalise
+
 # Migration N is MIGRATIONS[N - 1]. Never edit one that has been released: add a new one.
 MIGRATIONS = [
     """
@@ -148,6 +150,7 @@ class DatabaseTooNewError(RuntimeError):
 def connect(path: Path) -> sqlite3.Connection:
     connection = sqlite3.connect(path, timeout=5, isolation_level=None)
     connection.row_factory = sqlite3.Row
+    connection.create_function("normalise", 1, normalise, deterministic=True)
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA synchronous = NORMAL")
     return connection
