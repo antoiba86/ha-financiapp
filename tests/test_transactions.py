@@ -69,7 +69,7 @@ def test_the_form_remembers_the_filters(client, stored):
     assert page.count(" selected>") == 2
     assert "Filtrar<small>Ahorro · Febrero 2031 · Todas las categorías</small>" in page
     page = text(client.get("/transactions?category=none"))
-    assert "Filtrar<small>Todas las cuentas · Todos los meses · Sin categoría</small>" in page
+    assert "Filtrar<small>Todas las cuentas · Todas las fechas · Sin categoría</small>" in page
     months = re.findall(r'<option value="(\d{4}-\d\d)"', page)
     assert months == ["2031-02", "2031-01", "2029-12"]
 

@@ -32,10 +32,18 @@ The app marks a row as repeated when the account already has it. If the row is a
 
 To undo an import, open it in **Importar** and select **Deshacer esta importación**.
 
+## See your month
+
+**Inicio** shows the current month, or the last month with transactions. Use the arrows to change the month, or **Cambiar el periodo** for several months or a year.
+
+In the current month, the app compares the days until your last imported transaction with the same days of the previous month.
+
 ## See your transactions
 
 1. Open **Movimientos**, or select an account in **Inicio**.
-2. Open **Filtrar**, select an account, a month and a category, then select **Ver**.
+2. To search, write a shop, a text of the bank or an amount such as `45,30`, then select **Buscar**.
+3. To filter, open **Filtrar**, select an account, a period and a category, then select **Ver**.
+4. To save the list, select **Descargar en CSV**.
 
 The totals are for what you select. Transfers and withdrawn cash have their own figures, because they are not spending or income. A refund makes the spending smaller.
 

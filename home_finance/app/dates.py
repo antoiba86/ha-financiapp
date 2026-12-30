@@ -43,6 +43,11 @@ def detect_date_format(values: Iterable[object]) -> str:
     return max(DATE_FORMATS, key=matches)
 
 
+def today() -> date:
+    """Return the local date. The tests replace it."""
+    return datetime.now().astimezone().date()
+
+
 def format_date(value: date) -> str:
     return value.strftime("%d/%m/%Y")
 

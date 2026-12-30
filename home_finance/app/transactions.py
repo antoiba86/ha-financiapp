@@ -1,15 +1,31 @@
-"""List the stored transactions by account, month and category."""
+"""Find the stored transactions by account, period, category and text."""
 
+import csv
+import io
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
+
+from .dates import format_date
+from .importers.columns import normalise
+from .money import AmountError, parse_amount
+from .periods import LAST_MONTHS, period_dates
 
 PAGE_SIZE = 200
+MAX_TEXT_LENGTH = 60
 SPECIAL_CATEGORIES = {
     "none": "Sin categoría",
     "transfer": "Traspasos",
     "cash": "Efectivo sacado",
 }
+
+
+CSV_COLUMNS = (
+    "Fecha", "Fecha valor", "Cuenta", "Comercio", "Tipo", "Categoría", "Importe", "Saldo",
+    "Texto del banco",
+)  # fmt: skip
+CSV_TYPES = {"normal": "Normal", "transfer": "Traspaso", "cash": "Efectivo"}
 
 
 @dataclass(frozen=True)
@@ -19,21 +35,31 @@ class Filters:
     account: str | None = None
     month: str | None = None
     category: str | None = None
+    text: str | None = None
+    first: str | None = None
+    last: str | None = None
 
     @property
     def values(self) -> dict[str, object]:
         """The values for WHERE."""
         return {
             "account": self.account,
-            "first": self.month and f"{self.month}-01",
-            "last": self.month and f"{self.month}-31",
+            "first": self.first,
+            "last": self.last,
             "category": self.category,
+            "words": self.text and normalise(self.text),
+            "cents": self.text and _read_cents(self.text),
         }
 
     @property
     def arguments(self) -> dict[str, str]:
         """The values for a link."""
-        chosen = {"account": self.account, "month": self.month, "category": self.category}
+        chosen = {
+            "q": self.text,
+            "account": self.account,
+            "month": self.month,
+            "category": self.category,
+        }
         return {name: value for name, value in chosen.items() if value is not None}
 
 
@@ -55,6 +81,8 @@ FROM = (
     "AND CASE :category WHEN 'none' THEN type = 'normal' AND category_id IS NULL "
     "WHEN 'transfer' THEN type = 'transfer' WHEN 'cash' THEN type = 'cash' "
     "ELSE :category IS NULL OR category_id = CAST(:category AS INTEGER) END "
+    "AND (:words IS NULL OR abs(amount_cents) = :cents "
+    "OR instr(normalise(merchant || ' ' || raw_description), :words)) "
 )
 # Money received in an expense category is a refund, so it makes the spending smaller. Without a
 # category, only the sign can decide.
@@ -62,8 +90,20 @@ IS_INCOME = "type = 'normal' AND coalesce(kind = 'income', amount_cents > 0)"
 IS_SPENDING = "type = 'normal' AND coalesce(kind = 'expense', amount_cents < 0)"
 
 
+def _read_cents(text: str) -> int | None:
+    """Return the amount that the user searches, without its sign."""
+    try:
+        return abs(parse_amount(text))
+    except AmountError:
+        return None
+
+
 def read_filters(
-    arguments: Mapping[str, str], account_ids: set[int], months: list[str], category_ids: set[int]
+    arguments: Mapping[str, str],
+    account_ids: set[int],
+    months: list[str],
+    category_ids: set[int],
+    today: date,
 ) -> Filters:
     """Ignore a value that no longer exists, so that old bookmarks still open."""
 
@@ -71,10 +111,16 @@ def read_filters(
         value = arguments.get(name)
         return value if value in values else None
 
+    period = known("month", {*months, *list_years(months), *LAST_MONTHS})
+    first, last = period_dates(period, today) if period else (None, None)
+    text = " ".join(arguments.get("q", "").split())[:MAX_TEXT_LENGTH]
     return Filters(
         known("account", set(map(str, account_ids))),
-        known("month", set(months)),
+        period,
         known("category", set(map(str, category_ids)) | SPECIAL_CATEGORIES.keys()),
+        text if normalise(text) else None,
+        first,
+        last,
     )
 
 
@@ -84,6 +130,10 @@ def list_months(connection: sqlite3.Connection) -> list[str]:
         "SELECT DISTINCT substr(booked_on, 1, 7) FROM transactions ORDER BY 1 DESC"
     )
     return [row[0] for row in rows]
+
+
+def list_years(months: list[str]) -> list[str]:
+    return sorted({month[:4] for month in months}, reverse=True)
 
 
 def add_up(connection: sqlite3.Connection, filters: Filters) -> Totals:
@@ -106,6 +156,49 @@ def list_page(connection: sqlite3.Connection, filters: Filters, page: int) -> li
         "ORDER BY booked_on DESC, transactions.id LIMIT :limit OFFSET :offset",
         filters.values | {"limit": PAGE_SIZE, "offset": (page - 1) * PAGE_SIZE},
     ).fetchall()
+
+
+def export_csv(connection: sqlite3.Connection, filters: Filters) -> str:
+    """Return the transactions as a CSV that a Spanish spreadsheet opens."""
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=";")
+    writer.writerow(CSV_COLUMNS)
+    rows = connection.execute(
+        "SELECT booked_on, value_on, accounts.name AS account, merchant, type, "
+        "categories.name AS category, amount_cents, balance_cents, raw_description "
+        f"{FROM} ORDER BY booked_on DESC, transactions.id",
+        filters.values,
+    )
+    for row in rows:
+        writer.writerow(
+            [
+                _csv_date(row["booked_on"]),
+                _csv_date(row["value_on"]),
+                _csv_text(row["account"]),
+                _csv_text(row["merchant"]),
+                CSV_TYPES[row["type"]],
+                _csv_text(row["category"] or ""),
+                _csv_amount(row["amount_cents"]),
+                _csv_amount(row["balance_cents"]),
+                _csv_text(row["raw_description"]),
+            ]
+        )
+    return output.getvalue()
+
+
+def _csv_date(value: str | None) -> str:
+    return "" if value is None else format_date(date.fromisoformat(value))
+
+
+def _csv_amount(cents: int | None) -> str:
+    if cents is None:
+        return ""
+    return f"{'-' if cents < 0 else ''}{abs(cents) // 100},{abs(cents) % 100:02}"
+
+
+def _csv_text(value: str) -> str:
+    """Stop a spreadsheet from running a text of the bank as a formula."""
+    return f"'{value}" if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
 
 
 def find_transaction(connection: sqlite3.Connection, transaction_id: int) -> sqlite3.Row | None:

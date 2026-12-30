@@ -103,10 +103,6 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     def account_list() -> list[sqlite3.Row]:
         return get_db().execute("SELECT id, name, bank FROM accounts ORDER BY name").fetchall()
 
-    @app.get("/")
-    def home() -> str:
-        return render_template("home.html", accounts=account_list())
-
     category_routes.register(app, get_db)
     reader = ImportReader(database)
     app.extensions["import_reader"] = reader

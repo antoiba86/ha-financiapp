@@ -1,23 +1,90 @@
 {% set section = 'home' %}
 {% extends 'base.html' %}
+{% from 'rows.html' import bar, plural %}
+{% from 'targets.html' import period_options, transaction_link %}
 {% block content %}
 <h1>Inicio</h1>
+{% if not accounts %}
+<section class="card">
+  <h2>Empieza por tus cuentas</h2>
+  <p>Añade cada cuenta de la que vayas a importar extractos.</p>
+  <a class="button" href="{{ url_for('accounts') }}">Añadir una cuenta</a>
+</section>
+{% elif not months %}
+<section class="card">
+  <h2>Importa tu primer extracto</h2>
+  <p>Aquí verás tus gastos e ingresos de cada mes.</p>
+  <a class="button" href="{{ url_for('import_file') }}">Importar un extracto</a>
+</section>
+{% else %}
+<section class="card">
+  <div class="period">
+    {% if older %}<a class="arrow" href="{{ url_for('home', month=older) }}" aria-label="{{ older|period }}">‹</a>{% endif %}
+    <h2>{{ period|period }}</h2>
+    {% if newer %}<a class="arrow" href="{{ url_for('home', month=newer) }}" aria-label="{{ newer|period }}">›</a>{% endif %}
+  </div>
+  <p class="hero"><small>Gastos</small>{{ (-totals.spending_cents)|money }}</p>
+  {% if comparison %}
+  <p class="muted">{% if comparison.difference_cents == 0 %}Lo mismo que{% else %}{{ comparison.difference_cents|abs|money }} {{ 'más' if comparison.difference_cents > 0 else 'menos' }} que{% endif %} {{ comparison.days }}</p>
+  {% elif by_month|length > 1 %}
+  <p class="muted">Una media de {{ (-totals.spending_cents // by_month|length)|money }} al mes</p>
+  {% endif %}
+  <dl>
+    <dt>Ingresos</dt><dd>{{ totals.income_cents|money }}</dd>
+    <dt>Ingresos menos gastos</dt><dd>{{ (totals.income_cents + totals.spending_cents)|money }}</dd>
+    {% if totals.cash_cents %}<dt><a href="{{ url_for('transactions', month=period, category='cash') }}">Efectivo sacado</a></dt><dd>{{ (-totals.cash_cents)|money }}</dd>{% endif %}
+  </dl>
+  <details>
+    <summary>Cambiar el periodo</summary>
+    <form method="get" action="{{ url_for('home') }}">
+      <label>Periodo <select name="month">{{ period_options(months, years, period) }}</select></label>
+      <button>Ver</button>
+    </form>
+  </details>
+</section>
+
+{% if drafts or suggested or uncategorised %}
+<section class="card">
+  <h2>Por revisar</h2>
+  <ul class="list links">
+    {% if drafts %}<li><a href="{{ url_for('import_file') }}"><span>{{ plural(drafts, 'archivo pendiente', 'archivos pendientes') }}</span></a></li>{% endif %}
+    {% if suggested %}<li><a href="{{ url_for('transfers') }}"><span>{{ plural(suggested, 'posible traspaso', 'posibles traspasos') }}</span></a></li>{% endif %}
+    {% if uncategorised %}<li><a href="{{ url_for('transactions', month=period, category='none') }}"><span>{{ plural(uncategorised, 'movimiento', 'movimientos') }} sin categoría</span></a></li>{% endif %}
+  </ul>
+</section>
+{% endif %}
+
+{% if by_month|length > 1 %}
+<section class="card">
+  <h2>Gastos por mes</h2>
+  <ul class="bars">{% for item in by_month %}{{ bar(item, item.name|period, url_for('home', month=item.key)) }}{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Gastos por categoría</h2>
+  {% if by_category %}
+  <ul class="bars">{% for item in by_category %}{{ bar(item, item.name, url_for('transactions', month=period, category=item.key), true) }}{% endfor %}</ul>
+  {% else %}<p class="muted">No hay gastos en este periodo.</p>{% endif %}
+</section>
+
+{% if rows %}
+<section class="card">
+  <h2>Últimos movimientos</h2>
+  <ul class="list links">{% for row in rows %}{{ transaction_link(row, {'month': period}, accounts|length > 1) }}{% endfor %}</ul>
+  <a class="more" href="{{ url_for('transactions', month=period) }}">Ver todos ({{ totals.count }})</a>
+</section>
+{% endif %}
+{% endif %}
+
 {% if accounts %}
 <section class="card">
   <h2>Tus cuentas</h2>
   <ul class="list links">
     {% for account in accounts %}
-    <li><a href="{{ url_for('transactions', account=account.id) }}"><span><strong>{{ account.name }}</strong><small>{{ account.bank }}</small></span></a></li>
+    <li><a href="{{ url_for('transactions', account=account.id) }}"><span><strong>{{ account.name }}</strong><small>{{ account.bank }}{% if account.last_on %} · hasta el {{ account.last_on|day }}{% endif %}</small></span></a></li>
     {% endfor %}
   </ul>
-</section>
-<p class="muted">El resumen del mes llegará en una próxima versión.</p>
-<a class="button" href="{{ url_for('import_file') }}">Importar un extracto</a>
-{% else %}
-<section class="card">
-  <h2>Empieza por tus cuentas</h2>
-  <p>Añade cada cuenta de la que vayas a importar extractos.</p>
-  <a class="button" href="{{ url_for('accounts') }}">Añadir una cuenta</a>
 </section>
 {% endif %}
 {% endblock %}
