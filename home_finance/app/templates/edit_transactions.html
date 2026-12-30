@@ -1,0 +1,32 @@
+{% set section = 'transactions' %}
+{% extends 'base.html' %}
+{% from 'rows.html' import plural %}
+{% from 'targets.html' import target_name, target_options %}
+{% block title %}Cambiar varios · Finanzas{% endblock %}
+{% block content %}
+<h1>Cambiar varios</h1>
+<p>Marca los movimientos y elige su categoría. No cambia los demás del mismo comercio.</p>
+<form method="post" action="{{ url_for('change_transactions', **back) }}" data-select>
+<section class="card">
+  <label class="check" data-select-all hidden><input type="checkbox"><span>Marcar todos</span></label>
+  <ul class="list">
+    {% for row in rows %}
+    <li><label class="check"><input type="checkbox" name="id" value="{{ row.id }}"{% if row.id in ticked %} checked{% endif %}><span><strong>{{ row.merchant }}</strong><small>{{ row.booked_on|day }} · {{ target_name(row) }}</small>{% if several %}<small>{{ row.account }}</small>{% endif %}</span><span class="amount">{{ row.amount_cents|money }}</span></label></li>
+    {% endfor %}
+  </ul>
+  {% if pages > 1 %}<p class="muted">Son los de la página {{ page }} de {{ pages }}.</p>{% endif %}
+  <a class="more" href="{{ url_for('transactions', **back) }}">Volver a los movimientos</a>
+</section>
+<div class="card dock">
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <label>Categoría
+    <select name="target" required>
+      <option value="">Elige una categoría</option>
+      <option value="none"{% if chosen == 'none' %} selected{% endif %}>Sin categoría</option>
+      {{ target_options(categories, chosen) }}
+    </select>
+  </label>
+  <button data-one="Cambiar 1" data-many="Cambiar #">Cambiar</button>
+</div>
+</form>
+{% endblock %}

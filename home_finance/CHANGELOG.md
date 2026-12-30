@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- **Account balances.** **Inicio** shows the balance of each account and the total. Select an account
+  to see a chart of the last year and the balance at the end of each month.
+- **Accounts without a balance.** If the extract has no balance, write it once. The app calculates
+  the other days.
+- **Months from payday.** In **Más → Ajustes**, choose the day when your month starts.
+- **Change several at once.** In **Movimientos**, select **Cambiar varios** to give one category to
+  many transactions.
+
 ## 0.5.0
 
 - **Home page of the month.** **Inicio** shows your spending, your income and the difference with the

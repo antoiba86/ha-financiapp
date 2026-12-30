@@ -10,11 +10,13 @@ from flask import Flask, abort, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
 from . import categorise, dates, imports
+from .balances import read_balance
 from .categorise import NORMAL, Target
 from .importers.columns import normalise
 from .merchants import CASH, TRANSFER
-from .periods import LAST_MONTHS, format_period, month_of, period_dates, shift_month
+from .periods import LAST_MONTHS, format_period, shift_month
 from .reports import compare, spending_by_category, spending_by_month
+from .settings import month_rule
 from .transactions import (
     PAGE_SIZE,
     SPECIAL_CATEGORIES,
@@ -51,10 +53,16 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
         return read_filters(
             request.args,
             {account["id"] for account in account_names()},
-            list_months(connection),
+            list_months(connection, month_rule(connection)),
             {category["id"] for category in categorise.list_categories(connection)},
+            month_rule(connection),
             dates.today(),
         )
+
+    def current_page(count: int) -> tuple[int, int]:
+        """Return the page to show and the number of pages."""
+        pages = max(1, math.ceil(count / PAGE_SIZE))
+        return min(max(1, request.args.get("page", 1, type=int)), pages), pages
 
     def read_target() -> Target | None:
         """Return what the form chose, or None if it is not valid."""
@@ -73,11 +81,17 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
             "SELECT id, name, bank, (SELECT max(booked_on) FROM transactions "
             "WHERE account_id = accounts.id) AS last_on FROM accounts ORDER BY name"
         ).fetchall()
-        months = list_months(connection)
+        balances = {row["id"]: read_balance(connection, row["id"]) for row in accounts}
+        known = [balance.cents for balance in balances.values() if balance]
+        total = sum(known) if len(known) == len(accounts) > 1 else None
+        rule = month_rule(connection)
+        months = list_months(connection, rule)
         if not months:
-            return render_template("home.html", accounts=accounts, months=months)
+            return render_template(
+                "home.html", accounts=accounts, balances=balances, total=total, months=months
+            )
         today = dates.today()
-        this_month = month_of(today)
+        this_month = rule.month_of(today)
         newest, oldest = max(months[0], this_month), months[-1]
         # The arrows can reach a month without transactions, so every month between is valid.
         reachable = [newest]
@@ -86,21 +100,24 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
         period = request.args.get("month", "")
         if period not in {*reachable, *list_years(months), *LAST_MONTHS}:
             period = this_month if this_month in months else months[0]
-        first, last = period_dates(period, today)
+        first, last = rule.dates(period, today)
         filters = Filters(month=period, first=first, last=last)
         single = period in reachable
         totals = add_up(connection, filters)
-        by_month = [] if single else spending_by_month(connection, filters)
+        by_month = [] if single else spending_by_month(connection, filters, rule)
         return render_template(
             "home.html",
             accounts=accounts,
+            balances=balances,
+            total=total,
             months=months,
             years=list_years(months),
             period=period,
+            days=(first, last) if rule.start_day != 1 else None,
             older=shift_month(period, -1) if single and period > oldest else None,
             newer=shift_month(period, 1) if single and period < newest else None,
             totals=totals,
-            comparison=compare(connection, period, totals, today),
+            comparison=compare(connection, period, totals, rule, today),
             by_category=spending_by_category(connection, filters),
             by_month=by_month,
             rows=list_page(connection, filters, 1)[:RECENT],
@@ -114,10 +131,9 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
         connection = get_db()
         accounts = account_names()
         filters = current_filters()
-        months = list_months(connection)
+        months = list_months(connection, month_rule(connection))
         totals = add_up(connection, filters)
-        pages = max(1, math.ceil(totals.count / PAGE_SIZE))
-        page = min(max(1, request.args.get("page", 1, type=int)), pages)
+        page, pages = current_page(totals.count)
         categories = categorise.list_categories(connection)
         names = {str(row["id"]): row["name"] for row in categories} | SPECIAL_CATEGORIES
         shown = [
@@ -142,7 +158,41 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
             pages=pages,
             several=filters.account is None and len(accounts) > 1,
             suggested=len(categorise.suggest_transfers(connection)),
+            changed=request.args.get("changed", 0, type=int),
         )
+
+    def edit_page(error: str | None = None) -> str:
+        connection = get_db()
+        filters = current_filters()
+        page, pages = current_page(add_up(connection, filters).count)
+        return render_template(
+            "edit_transactions.html",
+            rows=list_page(connection, filters, page),
+            page=page,
+            pages=pages,
+            several=filters.account is None and len(account_names()) > 1,
+            categories=categorise.list_categories(connection),
+            ticked=set(request.form.getlist("id", type=int)),
+            chosen=request.form.get("target"),
+            back=_back_arguments(filters),
+            error=error,
+        )
+
+    @app.get("/transactions/edit")
+    def edit_transactions() -> str:
+        return edit_page()
+
+    @app.post("/transactions/edit")
+    def change_transactions() -> Page:
+        ids = request.form.getlist("id", type=int)
+        if not ids:
+            return edit_page("Marca al menos un movimiento."), 422
+        target = read_target()
+        if target is None:
+            return edit_page("Elige una categoría."), 422
+        changed = categorise.choose_many(get_db(), ids, target)
+        back = _back_arguments(current_filters())
+        return redirect(url_for("transactions", changed=changed, **back), 303)
 
     @app.get("/transactions/export")
     def export_transactions() -> Response:

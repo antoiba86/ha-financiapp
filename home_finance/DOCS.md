@@ -38,9 +38,24 @@ To undo an import, open it in **Importar** and select **Deshacer esta importaci�
 
 In the current month, the app compares the days until your last imported transaction with the same days of the previous month.
 
+### Start the month on payday
+
+1. Go to **Más → Ajustes**.
+2. Select the first day when your salary can arrive, then select **Guardar**.
+
+With day 27, February goes from 27 January to 26 February. This changes every month in the app. To go back, select day 1.
+
+## See your balances
+
+**Inicio** shows the balance of each account. Select an account to see its chart and the balance at the end of each month. Touch the chart to see the balance of a day.
+
+Some banks, such as Trade Republic, do not give the balance in the extract. To add it, open the account, write the balance and the day, then select **Guardar**. The app calculates the other days from your transactions.
+
+The balance is only correct if no extract is missing between that day and today.
+
 ## See your transactions
 
-1. Open **Movimientos**, or select an account in **Inicio**.
+1. Open **Movimientos**, or select an account in **Inicio** and then **Ver movimientos**.
 2. To search, write a shop, a text of the bank or an amount such as `45,30`, then select **Buscar**.
 3. To filter, open **Filtrar**, select an account, a period and a category, then select **Ver**.
 4. To save the list, select **Descargar en CSV**.
@@ -50,6 +65,8 @@ The totals are for what you select. Transfers and withdrawn cash have their own 
 ## Categories and rules
 
 To change a category, open the transaction, select the category and select **Guardar**. To use it for every transaction of that shop, leave **Usarla siempre** selected. This adds a rule.
+
+To change several transactions, select **Cambiar varios** below the list in **Movimientos**. Mark the transactions, select the category and select the button. This does not add a rule.
 
 To add a rule for some words of the bank text, go to **Más → Reglas**. The newest rule wins. A rule never changes a transaction that you changed by hand.
 

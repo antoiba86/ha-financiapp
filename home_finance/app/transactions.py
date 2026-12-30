@@ -10,7 +10,7 @@ from datetime import date
 from .dates import format_date
 from .importers.columns import normalise
 from .money import AmountError, parse_amount
-from .periods import LAST_MONTHS, period_dates
+from .periods import LAST_MONTHS, MonthRule
 
 PAGE_SIZE = 200
 MAX_TEXT_LENGTH = 60
@@ -103,6 +103,7 @@ def read_filters(
     account_ids: set[int],
     months: list[str],
     category_ids: set[int],
+    rule: MonthRule,
     today: date,
 ) -> Filters:
     """Ignore a value that no longer exists, so that old bookmarks still open."""
@@ -112,7 +113,7 @@ def read_filters(
         return value if value in values else None
 
     period = known("month", {*months, *list_years(months), *LAST_MONTHS})
-    first, last = period_dates(period, today) if period else (None, None)
+    first, last = rule.dates(period, today) if period else (None, None)
     text = " ".join(arguments.get("q", "").split())[:MAX_TEXT_LENGTH]
     return Filters(
         known("account", set(map(str, account_ids))),
@@ -124,10 +125,10 @@ def read_filters(
     )
 
 
-def list_months(connection: sqlite3.Connection) -> list[str]:
+def list_months(connection: sqlite3.Connection, rule: MonthRule) -> list[str]:
     """Return the months with transactions as "2031-02", the newest first."""
     rows = connection.execute(
-        "SELECT DISTINCT substr(booked_on, 1, 7) FROM transactions ORDER BY 1 DESC"
+        f"SELECT DISTINCT {rule.sql} FROM transactions ORDER BY 1 DESC"  # noqa: S608 (constants only)
     )
     return [row[0] for row in rows]
 

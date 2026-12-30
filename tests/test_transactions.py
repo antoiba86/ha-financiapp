@@ -106,8 +106,8 @@ def test_one_page_has_no_page_links(client, stored):
     assert "Página" not in text(client.get("/transactions"))
 
 
-def test_an_account_on_the_home_page_opens_its_transactions(client, stored):
-    assert f'href="{INGRESS_PATH}/transactions?account=2"' in text(client.get("/"))
+def test_an_account_on_the_home_page_opens_its_page(client, stored):
+    assert f'href="{INGRESS_PATH}/accounts/2"' in text(client.get("/"))
 
 
 def test_format_month():

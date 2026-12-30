@@ -38,6 +38,7 @@
 <button>Ver</button>
 </details>
 </form>
+{% if changed > 0 %}<p class="success" role="status">{{ plural(changed, 'movimiento cambiado', 'movimientos cambiados') }}</p>{% endif %}
 {% if suggested %}
 <a class="card notice" href="{{ url_for('transfers') }}">{{ plural(suggested, 'posible traspaso', 'posibles traspasos') }} entre tus cuentas. Revisar</a>
 {% endif %}
@@ -68,7 +69,7 @@
     {% if page < pages %}{{ page_link(page + 1, 'Más antiguos') }}{% endif %}
   </nav>
   {% endif %}
-  {% if rows %}<a class="more" href="{{ url_for('export_transactions', **filters.arguments) }}" download>Descargar en CSV</a>{% endif %}
+  {% if rows %}<div class="actions"><a class="more" href="{{ url_for('edit_transactions', page=page if page > 1 else none, **filters.arguments) }}">Cambiar varios</a><a class="more" href="{{ url_for('export_transactions', **filters.arguments) }}" download>Descargar en CSV</a></div>{% endif %}
 </section>
 {% else %}
 <section class="card">
