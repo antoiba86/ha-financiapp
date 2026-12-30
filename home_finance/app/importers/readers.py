@@ -2,9 +2,13 @@
 
 import csv
 import io
+import json
+import re
 import zipfile
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from datetime import date, datetime
 from typing import Literal
 
 import openpyxl
@@ -16,6 +20,10 @@ DELIMITERS = (";", ",", "\t", "|")
 MAX_ROWS = 50_000
 MAX_COLUMNS = 100
 MAX_UNZIPPED_BYTES = 100 * 1024 * 1024
+XLSX_ROW = re.compile(rb'<(?:\w+:)?row(?:\s[^>]*?\br="(\d+)")?')
+
+# Called with the row that is read and the number of rows.
+Progress = Callable[[int, int], None]
 
 
 class ReadError(ValueError):
@@ -29,13 +37,42 @@ class Table:
     encoding: str | None = None
     delimiter: str | None = None
 
+    def dump(self) -> str:
+        """Return the table as JSON, so that the file is read only once."""
+        return json.dumps(asdict(self), default=_dump_cell, ensure_ascii=False)
 
-def read_table(data: bytes) -> Table:
+    @classmethod
+    def load(cls, text: str) -> Table:
+        return cls(**json.loads(text, object_hook=_load_cell))
+
+
+def _dump_cell(cell: object) -> object:
+    if isinstance(cell, datetime):
+        return {"datetime": cell.isoformat()}
+    if isinstance(cell, date):
+        return {"date": cell.isoformat()}
+    return str(cell)
+
+
+def _load_cell(item: dict[str, object]) -> object:
+    match item:
+        case {"datetime": str(text)}:
+            return datetime.fromisoformat(text)
+        case {"date": str(text)}:
+            return date.fromisoformat(text)
+    return item
+
+
+def _no_progress(_row: int, _rows: int) -> None:
+    pass
+
+
+def read_table(data: bytes, progress: Progress = _no_progress) -> Table:
     """Read a file by its content. The file name is not trusted."""
     if not data.strip():
         raise ReadError("El archivo está vacío.")
     if data.startswith(b"PK\x03\x04"):
-        table = _read_xlsx(data)
+        table = _read_xlsx(data, progress)
     elif data.startswith(b"\xd0\xcf\x11\xe0"):
         table = _read_xls(data)
     elif data.startswith(b"%PDF"):
@@ -43,7 +80,7 @@ def read_table(data: bytes) -> Table:
     elif data.lstrip()[:1] == b"<":
         raise ReadError("Es una página web, no un Excel ni un CSV. Ábrelo en Excel y guárdalo.")
     else:
-        table = _read_csv(data)
+        table = _read_csv(data, progress)
     if not any(cell not in (None, "") for row in table.rows for cell in row):
         raise ReadError("El archivo no tiene datos.")
     return table
@@ -67,15 +104,19 @@ def _decode(data: bytes) -> tuple[str, str]:
     raise ReadError("El archivo no es un CSV ni un Excel.")
 
 
-def _read_csv(data: bytes) -> Table:
+def _read_csv(data: bytes, progress: Progress) -> Table:
     text, encoding = _decode(data)
+    lines = len(text.splitlines())
 
     def split(delimiter: str) -> list[list[object]]:
+        # The file is read once for each delimiter.
+        lines_before = DELIMITERS.index(delimiter) * lines
         rows: list[list[object]] = []
         try:
             for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter):
                 rows.append(list(row))
                 _check_size(rows)
+                progress((lines_before + len(rows)) // len(DELIMITERS), lines)
         except csv.Error:
             raise ReadError("El CSV está dañado.") from None
         return rows
@@ -92,13 +133,15 @@ def _read_csv(data: bytes) -> Table:
     return Table("CSV", tables[delimiter], encoding, delimiter)
 
 
-def _read_xlsx(data: bytes) -> Table:
+def _read_xlsx(data: bytes, progress: Progress) -> Table:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             if sum(item.file_size for item in archive.infolist()) > MAX_UNZIPPED_BYTES:
                 raise ReadError("El Excel es demasiado grande.")
+            total = _count_xlsx_rows(archive)
         workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
         sheets: list[list[list[object]]] = []
+        done = 0
         for sheet in workbook.worksheets:
             # Some banks store a wrong size, and then rows go missing.
             sheet.reset_dimensions()
@@ -106,6 +149,8 @@ def _read_xlsx(data: bytes) -> Table:
             for row in sheet.iter_rows(values_only=True, max_col=MAX_COLUMNS):
                 rows.append(list(row))
                 _check_size(rows)
+                done += 1
+                progress(done, total)
             sheets.append(rows)
         workbook.close()
     except ReadError:
@@ -113,6 +158,19 @@ def _read_xlsx(data: bytes) -> Table:
     except Exception as error:  # openpyxl raises many types for a damaged file
         raise ReadError("El Excel está dañado o protegido con contraseña.") from error
     return Table("XLSX", _best_sheet(sheets))
+
+
+def _count_xlsx_rows(archive: zipfile.ZipFile) -> int:
+    """Count the rows in the file itself, because some banks store a wrong size.
+
+    A file leaves out its empty rows, but openpyxl gives them, so the last row number counts.
+    """
+    total = 0
+    for name in archive.namelist():
+        if name.startswith("xl/worksheets/"):
+            numbers = XLSX_ROW.findall(archive.read(name))
+            total += max(len(numbers), int(numbers[-1] or 0)) if numbers else 0
+    return total
 
 
 def _read_xls(data: bytes) -> Table:

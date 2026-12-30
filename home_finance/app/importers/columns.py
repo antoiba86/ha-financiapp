@@ -3,8 +3,12 @@
 import re
 import unicodedata
 from collections.abc import Sequence
+from datetime import date
+
+from ..dates import format_date
 
 HEADER_SEARCH_ROWS = 40
+MIN_HEADER_CELLS = 3
 
 # Column names in normal form: no accents, lower case, words separated by one space.
 NAMES: dict[str, tuple[str, ...]] = {
@@ -65,3 +69,20 @@ def find_header(rows: Sequence[Sequence[object]]) -> int | None:
 def signature(header: Sequence[object]) -> str:
     """Identify a file layout by its header, to find its saved profile."""
     return "|".join(normalise(cell) for cell in header).strip("|")
+
+
+def short_text(cell: object) -> str:
+    if isinstance(cell, date):
+        return format_date(cell)
+    text = "" if cell is None else str(cell).strip()
+    return text if len(text) <= 30 else text[:29] + "…"
+
+
+def header_choices(rows: Sequence[Sequence[object]]) -> dict[int, str]:
+    """Return the rows that can be the header, with their first cells."""
+    choices = {}
+    for index, row in enumerate(rows[:HEADER_SEARCH_ROWS]):
+        cells = [text for cell in row if (text := short_text(cell))]
+        if len(cells) >= MIN_HEADER_CELLS:
+            choices[index] = f"Fila {index + 1}: {', '.join(cells[:4])}"
+    return choices

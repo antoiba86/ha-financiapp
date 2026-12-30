@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page, expect
 
-from extracts import bbva_xlsx, trade_republic_csv
+from extracts import BBVA_ROWS, bbva_xlsx, trade_republic_csv
 
 START = "/api/hassio_ingress/token/"
 NAV = ("Inicio", "Movimientos", "Importar", "Más")
@@ -131,9 +131,11 @@ def test_import_and_undo(app: Page):
     app.get_by_role("button", name="Añadir cuenta").click()
 
     upload(app, account, "bbva.xlsx", bbva_xlsx())
-    expect_heading(app, "Revisar")
+    # The page that says "reading" has the same heading, so wait for the button.
+    confirm = app.get_by_role("button", name="Importar 3 movimientos")
+    expect(confirm).to_be_visible()
     check_layout(app)
-    app.get_by_role("button", name="Importar 3 movimientos").click()
+    confirm.click()
     expect_heading(app, "Importación")
     go_to(app, "Movimientos")
     expect(app.get_by_role("listitem")).to_have_count(3)
@@ -168,6 +170,44 @@ def test_import_and_undo(app: Page):
         app.get_by_role("button", name="Sí, deshacer").click()
         expect_heading(app, "Importar")
     expect(app.get_by_role("link", name=account)).to_have_count(0)
+    go_to(app, "Más", "Cuentas")
+    item = app.get_by_role("listitem").filter(has_text=account)
+    item.locator("summary").click()
+    item.get_by_role("button", name="Sí, eliminar").click()
+    expect(item).to_have_count(0)
+
+
+@pytest.fixture(scope="session")
+def long_extract() -> bytes:
+    return bbva_xlsx(BBVA_ROWS * 15_000)
+
+
+def test_a_long_file_shows_its_progress(app: Page, long_extract):
+    account = "Cuenta larga"
+    go_to(app, "Más", "Cuentas")
+    app.get_by_label("Nombre").fill(account)
+    app.get_by_label("Banco").fill("Banco falso")
+    app.get_by_role("button", name="Añadir cuenta").click()
+
+    upload(app, account, "largo.xlsx", long_extract)
+    expect(app.get_by_text(re.compile(r"\d+ % · fila [\d.]+ de 45\.005"))).to_be_visible()
+    check_layout(app, "leyendo")
+    # The user can leave the page. The list changes without a reload.
+    go_to(app, "Importar")
+    pending = app.get_by_role("link", name=account)
+    expect(pending).to_contain_text("Listo para revisar", timeout=20_000)
+    check_layout(app, "pendientes")
+    pending.click()
+    expect(app.get_by_role("button", name="Importar 45000 movimientos")).to_be_visible()
+    app.get_by_role("button", name="Cancelar").click()
+
+    # Cancel stops the reading. The preview of the next file opens alone.
+    upload(app, account, "largo.xlsx", long_extract)
+    expect(app.get_by_role("progressbar")).to_be_visible()
+    app.get_by_role("button", name="Cancelar").click()
+    upload(app, account, "bbva.xlsx", bbva_xlsx())
+    expect(app.get_by_role("button", name="Importar 3 movimientos")).to_be_visible()
+    app.get_by_role("button", name="Cancelar").click()
     go_to(app, "Más", "Cuentas")
     item = app.get_by_role("listitem").filter(has_text=account)
     item.locator("summary").click()

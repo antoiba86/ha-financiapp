@@ -1,0 +1,21 @@
+{% set section = 'import' %}
+{% extends 'base.html' %}
+{% block title %}Revisar · Finanzas{% endblock %}
+{% block head %}{% if draft.status == 'reading' %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
+{% block content %}
+<h1>Revisar</h1>
+<section class="card">
+  <h2>{{ draft.account }}</h2>
+  <p class="muted">{{ draft.filename }}</p>
+  {% if draft.status == 'reading' %}
+  <p data-poll="{{ url_for('import_status', draft_id=draft.id) }}" data-reload>{{ label }}</p>
+  <progress aria-label="Lectura del archivo" max="100"{% if percent is not none %} value="{{ percent }}"{% endif %}></progress>
+  <p class="muted">Puedes salir de esta página. El archivo te espera en Importar.</p>
+  {% else %}
+  <p class="error" role="alert">{{ draft.error }}</p>
+  {% endif %}
+  <div class="actions">
+    <form method="post" action="{{ url_for('cancel_import', draft_id=draft.id) }}"><button class="secondary">{{ 'Cancelar' if draft.status == 'reading' else 'Subir otro archivo' }}</button></form>
+  </div>
+</section>
+{% endblock %}

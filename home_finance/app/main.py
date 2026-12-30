@@ -10,6 +10,7 @@ from werkzeug.wrappers import Response as BaseResponse
 
 from . import db, import_routes
 from .dates import format_date
+from .import_reader import ImportReader
 from .importers.extract import LayoutError, detect_layout, parse_extract
 from .importers.readers import ReadError, read_table
 from .ingress import INGRESS_IP, IngressPrefix
@@ -118,7 +119,11 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
         total = get_db().execute("SELECT count(*) FROM transactions").fetchone()[0]
         return render_template("transactions.html", rows=rows, total=total)
 
-    import_routes.register(app, get_db, files)
+    reader = ImportReader(database)
+    app.extensions["import_reader"] = reader
+    import_routes.register(app, get_db, files, reader)
+    # A restart can leave files that nobody has read.
+    reader.wake()
 
     @app.get("/more")
     def more() -> str:

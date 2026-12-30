@@ -106,7 +106,7 @@ Ticket statuses: `queued`, `processing`, `needs_review`, `confirmed`, `failed`.
 
 ## Bank import
 
-1. Upload the file. Detect encoding, delimiter and the real header row (Spanish banks often put several information lines above it).
+1. Upload the file. Detect encoding, delimiter and the real header row (Spanish banks often put several information lines above it). Read it in the background: the user sees the state and can leave the page.
 2. If a saved profile matches the headers, use it. Otherwise show a screen to assign the columns: date, description, amount (or separate debit and credit), balance.
 3. Show a preview: new rows, duplicates and rows with errors. Nothing is saved until I confirm.
 4. Save the mapping as a profile for next time.

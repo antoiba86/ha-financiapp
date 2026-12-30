@@ -2,7 +2,7 @@
 
 import sqlite3
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 from flask import Flask, abort, redirect, render_template, request, url_for
@@ -10,9 +10,10 @@ from openpyxl.utils import get_column_letter
 from werkzeug.wrappers import Response
 
 from . import imports
-from .dates import DATE_FORMATS, format_date
+from .dates import DATE_FORMATS
 from .db import transaction
-from .importers.columns import HEADER_SEARCH_ROWS, guess_columns, is_complete
+from .import_reader import ImportReader
+from .importers.columns import guess_columns, header_choices, is_complete, short_text
 from .importers.extract import (
     AmbiguousAmountsError,
     Extract,
@@ -24,14 +25,13 @@ from .importers.extract import (
     layout_signature,
     parse_extract,
 )
-from .importers.readers import ReadError, Table, read_table
+from .importers.readers import Table
 from .money import MARKS
 
 MAX_FILENAME_LENGTH = 120
 SHOWN_ROWS = 200
 SHOWN_DUPLICATES = 2000
 SAMPLE_ROWS = 20
-MIN_HEADER_CELLS = 3
 
 MAIN_ROLES = {
     "booked_on": "Fecha",
@@ -66,12 +66,16 @@ MARK_LABELS = {",": "Coma: 1.234,56", ".": "Punto: 1,234.56"}
 Page = str | tuple[str, int] | Response
 
 
-def register(app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path) -> None:
+def register(
+    app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path, reader: ImportReader
+) -> None:
     def import_page(error: str | None = None, account_id: int | None = None) -> str:
         accounts = get_db().execute("SELECT id, name, bank FROM accounts ORDER BY name").fetchall()
         return render_template(
             "import.html",
             accounts=accounts,
+            drafts=imports.list_drafts(get_db()),
+            draft_label=lambda draft: imports.draft_label(draft, reader.progress(draft["id"])),
             batches=imports.list_batches(get_db()),
             error=error,
             account_id=account_id,
@@ -82,13 +86,22 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path) 
         draft: sqlite3.Row | None = (
             get_db()
             .execute(
-                "SELECT draft.id, account_id, filename, data, layout, "
+                "SELECT draft.id, account_id, filename, status, attempts, error, content, layout, "
                 "accounts.name AS account, accounts.currency FROM import_drafts AS draft "
                 "JOIN accounts ON accounts.id = account_id WHERE draft.id = ?",
                 (draft_id,),
             )
             .fetchone()
         )
+        return draft
+
+    def open_draft(draft_id: int) -> sqlite3.Row | Response:
+        """Return a draft that was read, or the way to the page that says what happens."""
+        draft = find_draft(draft_id)
+        if draft is None:
+            return redirect(url_for("import_file"), 303)
+        if draft["status"] != "ready":
+            return redirect(url_for("import_preview", draft_id=draft_id), 303)
         return draft
 
     def preview_page(
@@ -111,7 +124,7 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path) 
         )
 
     def columns_page(draft: sqlite3.Row, table: Table, error: str | None = None) -> str:
-        choices = _header_choices(table)
+        choices = header_choices(table.rows)
         saved = imports.load_layout(draft["layout"]) if draft["layout"] else None
         header_row = request.values.get("header", type=int)
         if header_row not in choices:
@@ -158,36 +171,51 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path) 
         file = request.files.get("file")
         if file is None or not file.filename:
             return import_page("Elige un archivo.", account_id), 422
-        data = file.read()
-        layout = None
-        try:
-            table = read_table(data)
-            layout = imports.find_profile(get_db(), account_id, table) or detect_layout(table)
-        except ReadError as error:
-            return import_page(str(error), account_id), 422
-        except LayoutError as error:
-            if not _header_choices(table):
-                return import_page(str(error), account_id), 422
         filename = file.filename[-MAX_FILENAME_LENGTH:]
-        draft_id = imports.create_draft(get_db(), account_id, filename, data, layout)
-        page = "import_preview" if layout else "import_columns"
-        return redirect(url_for(page, draft_id=draft_id), 303)
+        draft_id = imports.create_draft(get_db(), account_id, filename, file.read())
+        reader.wake()
+        return redirect(url_for("import_preview", draft_id=draft_id), 303)
 
     @app.get("/import/<int:draft_id>")
     def import_preview(draft_id: int) -> Page:
         draft = find_draft(draft_id)
         if draft is None:
             return redirect(url_for("import_file"), 303)
+        if draft["status"] != "ready":
+            progress = reader.progress(draft_id)
+            return render_template(
+                "import_reading.html",
+                draft=draft,
+                label=imports.draft_label(draft, progress),
+                percent=progress and imports.percent(progress),
+            )
         if not draft["layout"]:
             return redirect(url_for("import_columns", draft_id=draft_id), 303)
-        return preview_page(draft, read_table(draft["data"]), imports.load_layout(draft["layout"]))
+        table = Table.load(draft["content"])
+        return preview_page(draft, table, imports.load_layout(draft["layout"]))
+
+    @app.get("/import/<int:draft_id>/status")
+    def import_status(draft_id: int) -> dict[str, bool | str | int | None]:
+        draft = (
+            get_db()
+            .execute("SELECT status, attempts, layout FROM import_drafts WHERE id = ?", (draft_id,))
+            .fetchone()
+        )
+        if draft is None:
+            return {"reading": False, "label": "Ya no está pendiente", "percent": None}
+        progress = reader.progress(draft_id)
+        return {
+            "reading": draft["status"] == "reading",
+            "label": imports.draft_label(draft, progress),
+            "percent": progress and imports.percent(progress),
+        }
 
     @app.get("/import/<int:draft_id>/columns")
     def import_columns(draft_id: int) -> Page:
-        draft = find_draft(draft_id)
-        if draft is None:
-            return redirect(url_for("import_file"), 303)
-        table = read_table(draft["data"])
+        draft = open_draft(draft_id)
+        if isinstance(draft, Response):
+            return draft
+        table = Table.load(draft["content"])
         error = None
         if not draft["layout"] and "header" not in request.args:
             try:
@@ -200,10 +228,10 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path) 
 
     @app.post("/import/<int:draft_id>/columns")
     def save_columns(draft_id: int) -> Page:
-        draft = find_draft(draft_id)
-        if draft is None:
-            return redirect(url_for("import_file"), 303)
-        table = read_table(draft["data"])
+        draft = open_draft(draft_id)
+        if isinstance(draft, Response):
+            return draft
+        table = Table.load(draft["content"])
         try:
             layout = _read_layout_form(table)
         except LayoutError as error:
@@ -217,10 +245,12 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path) 
     @app.post("/import/<int:draft_id>/confirm")
     def confirm_import(draft_id: int) -> Page:
         with transaction(get_db()):
-            draft = find_draft(draft_id)
-            if draft is None or not draft["layout"]:
-                return redirect(url_for("import_file"), 303)
-            table = read_table(draft["data"])
+            draft = open_draft(draft_id)
+            if isinstance(draft, Response):
+                return draft
+            if not draft["layout"]:
+                return redirect(url_for("import_columns", draft_id=draft_id), 303)
+            table = Table.load(draft["content"])
             layout = imports.load_layout(draft["layout"])
             extract = parse_extract(table, layout, draft["currency"])
             plan = imports.make_plan(get_db(), draft["account_id"], extract)
@@ -237,6 +267,7 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path) 
     @app.post("/import/<int:draft_id>/cancel")
     def cancel_import(draft_id: int) -> Response:
         get_db().execute("DELETE FROM import_drafts WHERE id = ?", (draft_id,))
+        reader.cancel(draft_id)
         return redirect(url_for("import_file"), 303)
 
     @app.get("/imports/<int:batch_id>")
@@ -272,23 +303,6 @@ def _date_range(extract: Extract) -> tuple[date, date] | None:
     return (min(dates), max(dates)) if dates else None
 
 
-def _text(cell: object) -> str:
-    if isinstance(cell, date | datetime):
-        return format_date(cell)
-    text = "" if cell is None else str(cell).strip()
-    return text if len(text) <= 30 else text[:29] + "…"
-
-
-def _header_choices(table: Table) -> dict[int, str]:
-    """Return the rows that can be the header, with their first cells."""
-    choices = {}
-    for index, row in enumerate(table.rows[:HEADER_SEARCH_ROWS]):
-        cells = [text for cell in row if (text := _text(cell))]
-        if len(cells) >= MIN_HEADER_CELLS:
-            choices[index] = f"Fila {index + 1}: {', '.join(cells[:4])}"
-    return choices
-
-
 def _best_header(table: Table, choices: dict[int, str]) -> int:
     """Prefer the row with the most known names. On a draw, take the first one."""
     return max(choices, key=lambda index: len(guess_columns(table.rows[index])))
@@ -300,8 +314,8 @@ def _column_options(table: Table, header_row: int) -> list[tuple[str, str]]:
     body = table.rows[header_row + 1 : header_row + 1 + SAMPLE_ROWS]
     options = []
     for index in range(max(map(len, [header, *body]))):
-        name = _text(header[index]) if index < len(header) else ""
-        examples = (_text(row[index]) for row in body if index < len(row))
+        name = short_text(header[index]) if index < len(header) else ""
+        examples = (short_text(row[index]) for row in body if index < len(row))
         example = next(filter(None, examples), "")
         if name or example:
             label = " · ".join(filter(None, [get_column_letter(index + 1), name, example]))
@@ -311,7 +325,7 @@ def _column_options(table: Table, header_row: int) -> list[tuple[str, str]]:
 
 def _read_layout_form(table: Table) -> Layout:
     header_row = request.form.get("header", type=int)
-    if header_row is None or header_row not in _header_choices(table):
+    if header_row is None or header_row not in header_choices(table.rows):
         raise LayoutError("Elige la fila con los nombres de las columnas.")
     allowed = {value for value, _label in _column_options(table, header_row)}
     columns = {

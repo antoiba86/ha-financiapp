@@ -13,6 +13,8 @@
   <title>{% block title %}Finanzas{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='icons.svg', v=build) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=build) }}">
+  <script src="{{ url_for('static', filename='app.js', v=build) }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 <body>
   <nav class="nav" aria-label="Principal">
