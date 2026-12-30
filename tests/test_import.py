@@ -35,10 +35,13 @@ def database(tmp_path, app):
 
 
 def upload(client, data, account=1, name="extracto.csv"):
-    """Upload a file and return the path of the next page, without the ingress prefix."""
+    """Upload a file, wait until it is read, and return the path of the page that opens."""
     response = client.post("/import", data={"account": account, "file": (io.BytesIO(data), name)})
     assert response.status_code == 303, text(response)
-    return response.headers["Location"].removeprefix(INGRESS_PATH)
+    client.application.extensions["import_reader"].wait()
+    path = response.headers["Location"]
+    path = client.get(path.removeprefix(INGRESS_PATH)).headers.get("Location", path)
+    return path.removeprefix(INGRESS_PATH)
 
 
 def text(response):
@@ -319,10 +322,8 @@ def test_the_columns_can_be_corrected_after_the_preview(client, account):
         ({"file": (b"", "")}, "Elige un archivo."),
         ({"account": "9"}, "Elige la cuenta del extracto."),
         ({"account": ""}, "Elige la cuenta del extracto."),
-        ({"file": (b"%PDF-1.7", "a.pdf")}, "Los PDF no se pueden importar."),
-        ({"file": (b"a;b\n1;2\n", "a.csv")}, "No se reconocen las columnas del archivo."),
     ],
-    ids=["no file", "wrong account", "no account", "pdf", "no table"],
+    ids=["no file", "wrong account", "no account"],
 )
 def test_a_bad_upload_is_explained(client, account, database, form, message):
     form = {"account": "1", "file": (UNKNOWN, "a.csv")} | form

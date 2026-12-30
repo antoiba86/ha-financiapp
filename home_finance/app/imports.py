@@ -59,22 +59,73 @@ def make_plan(connection: sqlite3.Connection, account_id: int, extract: Extract)
 
 
 def create_draft(
-    connection: sqlite3.Connection,
-    account_id: int,
-    filename: str,
-    data: bytes,
-    layout: Layout | None,
+    connection: sqlite3.Connection, account_id: int, filename: str, data: bytes
 ) -> int:
+    """Store a file for the import reader."""
     connection.execute(
         "DELETE FROM import_drafts WHERE julianday(created_at) < julianday('now', ?)",
         (DRAFT_LIFETIME,),
     )
     cursor = connection.execute(
-        "INSERT INTO import_drafts (account_id, filename, data, layout) VALUES (?, ?, ?, ?)",
-        (account_id, filename, data, layout and dump_layout(layout)),
+        "INSERT INTO import_drafts (account_id, filename, data) VALUES (?, ?, ?)",
+        (account_id, filename, data),
     )
     assert cursor.lastrowid is not None  # noqa: S101 (an INSERT always sets it)
     return cursor.lastrowid
+
+
+def next_unread_draft(connection: sqlite3.Connection) -> sqlite3.Row | None:
+    draft: sqlite3.Row | None = connection.execute(
+        "SELECT id, account_id, data, layout, attempts FROM import_drafts "
+        "WHERE status = 'reading' ORDER BY id LIMIT 1"
+    ).fetchone()
+    return draft
+
+
+def count_attempt(connection: sqlite3.Connection, draft_id: int) -> None:
+    connection.execute("UPDATE import_drafts SET attempts = attempts + 1 WHERE id = ?", (draft_id,))
+
+
+def finish_draft(
+    connection: sqlite3.Connection, draft_id: int, table: Table, layout: Layout | None
+) -> None:
+    connection.execute(
+        "UPDATE import_drafts SET status = 'ready', content = ?, layout = ? WHERE id = ?",
+        (table.dump(), layout and dump_layout(layout), draft_id),
+    )
+
+
+def fail_draft(connection: sqlite3.Connection, draft_id: int, error: str) -> None:
+    connection.execute(
+        "UPDATE import_drafts SET status = 'failed', error = ? WHERE id = ?", (error, draft_id)
+    )
+
+
+def list_drafts(connection: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Return the files that wait for the user or for the import reader."""
+    return connection.execute(
+        "SELECT draft.id, filename, status, attempts, layout, accounts.name AS account "
+        "FROM import_drafts AS draft JOIN accounts ON accounts.id = account_id "
+        "ORDER BY draft.id DESC"
+    ).fetchall()
+
+
+def percent(progress: tuple[int, int]) -> int:
+    row, rows = progress
+    return row * 100 // rows
+
+
+def draft_label(draft: sqlite3.Row, progress: tuple[int, int] | None = None) -> str:
+    if draft["status"] == "reading":
+        if not draft["attempts"]:
+            return "Esperando para leer el archivo…"
+        if progress is None:
+            return "Leyendo el archivo…"
+        row, rows = (f"{number:,}".replace(",", ".") for number in progress)
+        return f"Leyendo el archivo… {percent(progress)} % · fila {row} de {rows}"
+    if draft["status"] == "failed":
+        return "No se ha podido leer"
+    return "Listo para revisar" if draft["layout"] else "Faltan las columnas"
 
 
 def dump_layout(layout: Layout) -> str:
@@ -132,7 +183,10 @@ def save_import(
     include: Collection[int],
 ) -> int:
     """Store the new rows and the duplicates that the user wants. Call it in a transaction."""
-    digest = hashlib.sha256(draft["data"]).hexdigest()
+    data: bytes = connection.execute(
+        "SELECT data FROM import_drafts WHERE id = ?", (draft["id"],)
+    ).fetchone()[0]
+    digest = hashlib.sha256(data).hexdigest()
     batch_id = connection.execute(
         "INSERT INTO import_batches (account_id, filename, file_kind, file_sha256, error_count) "
         "VALUES (?, ?, ?, ?, ?)",
@@ -185,7 +239,7 @@ def save_import(
         ),
     )
     connection.execute("DELETE FROM import_drafts WHERE id = ?", (draft["id"],))
-    _store_file(original_file(files, digest, table.kind), draft["data"])
+    _store_file(original_file(files, digest, table.kind), data)
     return batch_id
 
 

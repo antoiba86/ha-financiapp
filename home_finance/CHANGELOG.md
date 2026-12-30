@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- **Files are read in the background.** The page shows the percentage and the row that the app
+  reads, and opens the preview when it is ready. You can leave the page and find the file in
+  **Importar**.
+
 ## 0.3.0
 
 - **Import extracts.** Upload a file from your bank and check the new, repeated and wrong rows. The

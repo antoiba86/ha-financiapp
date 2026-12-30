@@ -15,3 +15,5 @@ paths:
 - Every colour comes from a CSS variable. State shown by colour also has text.
 - Do not declare an ARIA role that is not fully implemented.
 - Do not use `confirm()` or other browser dialogs. They are unreliable in the phone app.
+- **Never leave the user without a sign that the app works.** Read files in the background and show
+  the state. Give `data-busy` to a form that can take more than a moment.

@@ -22,7 +22,7 @@
   {% if not plan.new %}<p class="muted">No hay movimientos nuevos.</p>{% endif %}
   <div class="actions">
     {% if plan.new or plan.duplicates %}
-    <form id="confirm" method="post" action="{{ url_for('confirm_import', draft_id=draft.id) }}">
+    <form id="confirm" method="post" data-busy="Importando…" action="{{ url_for('confirm_import', draft_id=draft.id) }}">
       <input type="hidden" name="plan" value="{{ plan.fingerprint }}">
       <button>{% if plan.new %}Importar {{ plural(plan.new|length, 'movimiento', 'movimientos') }}{% else %}Importar los marcados{% endif %}</button>
     </form>

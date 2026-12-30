@@ -24,7 +24,7 @@ python3 -m app.version
 
 1. Add your account in **Más → Cuentas**.
 2. Download the extract from your bank as Excel or CSV.
-3. Open **Importar**, select the account and the file, then select **Revisar**.
+3. Open **Importar**, select the account and the file, then select **Revisar**. The app reads the file in the background, so you can leave the page. The file waits for you in **Pendientes**.
 4. Check the page. If the dates or amounts look wrong, select **Cambia las columnas**.
 5. Select **Importar**.
 

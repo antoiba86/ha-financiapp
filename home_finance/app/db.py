@@ -74,6 +74,13 @@ MIGRATIONS = [
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX import_skips_by_transaction ON import_skips (transaction_id);
     """,
+    """
+    -- A draft is 'reading', 'ready' or 'failed'. "content" holds the cells of a file that was read.
+    ALTER TABLE import_drafts ADD COLUMN status TEXT NOT NULL DEFAULT 'reading';
+    ALTER TABLE import_drafts ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE import_drafts ADD COLUMN content TEXT;
+    ALTER TABLE import_drafts ADD COLUMN error TEXT;
+    """,
 ]
 
 
