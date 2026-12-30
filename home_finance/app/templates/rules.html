@@ -1,0 +1,40 @@
+{% set section = 'more' %}
+{% extends 'base.html' %}
+{% from 'rows.html' import plural %}
+{% from 'targets.html' import target_name, target_options %}
+{% block title %}Reglas · Finanzas{% endblock %}
+{% block content %}
+<h1>Reglas</h1>
+<section class="card">
+  <h2>Nueva regla</h2>
+  <p>Si el texto del banco contiene estas palabras, el movimiento tendrá esta categoría. También cambia los que ya tienes, menos los que cambiaste a mano.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('create_rule') }}">
+    <label>Palabras <input name="text" value="{{ text }}" maxlength="40" required autocomplete="off"></label>
+    <label>Categoría
+      <select name="target" required>
+        <option value="">Elige una categoría</option>
+        {{ target_options(categories) }}
+      </select>
+    </label>
+    <button>Añadir regla</button>
+  </form>
+</section>
+{% if rules %}
+<section class="card">
+  <h2>Tus reglas</h2>
+  <p class="muted">Si un movimiento cumple varias, gana la más nueva.</p>
+  <ul class="list">
+    {% for rule in rules %}
+    <li>
+      <span><strong>{{ rule.pattern }}</strong><small>{{ 'Comercio' if rule.match_type == 'merchant' else 'Contiene estas palabras' }} · {{ target_name(rule) }}</small><small>{{ plural(rule.used, 'movimiento', 'movimientos') }}</small></span>
+      <details class="confirm">
+        <summary aria-label="Eliminar la regla {{ rule.pattern }}">Eliminar</summary>
+        <form method="post" action="{{ url_for('delete_rule', rule_id=rule.id) }}"><button class="danger">Sí, eliminar</button></form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,42 @@
+{% set section = 'transactions' %}
+{% extends 'base.html' %}
+{% from 'targets.html' import target_name, target_options %}
+{% block title %}Movimiento · Finanzas{% endblock %}
+{% set reasons = {
+  'user': 'La elegiste tú.',
+  'merchant': 'Es la que elegiste antes para este comercio.',
+  'bank': 'Es una sugerencia por el comercio o el tipo de movimiento.',
+} %}
+{% block content %}
+<h1>Movimiento</h1>
+<section class="card">
+  <h2>{{ row.merchant }}</h2>
+  <dl>
+    <dt>Importe</dt><dd><strong>{{ row.amount_cents|money }}</strong></dd>
+    <dt>Fecha</dt><dd>{{ row.booked_on|day }}</dd>
+    <dt>Cuenta</dt><dd>{{ row.account }}</dd>
+    <dt>Categoría</dt><dd>{{ target_name(row) }}</dd>
+  </dl>
+  {% if row.category_source == 'rule' %}<p class="muted">Sale de tu regla «{{ row.pattern }}».</p>
+  {% elif row.category_source %}<p class="muted">{{ reasons[row.category_source] }}</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Cambiar la categoría</h2>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('categorise_transaction', transaction_id=row.id, **back) }}">
+    <label>Categoría
+      <select name="target">
+        <option value="none">Sin categoría</option>
+        {{ target_options(categories, chosen) }}
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" name="all"{% if row.alike > 1 %} checked{% endif %}><span>Usarla siempre para «{{ row.merchant }}»{% if row.alike > 1 %}<small>Tienes {{ row.alike }} movimientos</small>{% endif %}</span></label>
+    <button>Guardar</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Texto del banco</h2>
+  <ul class="list">{% for part in parts %}<li>{{ part }}</li>{% endfor %}</ul>
+</section>
+<a class="more" href="{{ url_for('transactions', **back) }}">Volver a los movimientos</a>
+{% endblock %}

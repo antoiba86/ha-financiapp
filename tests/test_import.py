@@ -106,6 +106,11 @@ def test_a_transaction_keeps_what_the_bank_gave(client, account, database):
         "mcc": "5411",
         "fee_cents": 0,
         "tax_cents": 0,
+        "merchant": "Tienda Falsa",
+        "type": "normal",
+        "category_id": 1,
+        "category_source": "bank",
+        "rule_id": None,
     }
     # 5.25 of interest less 1.00 of tax is the money that arrived.
     assert (rows[2]["amount_cents"], rows[2]["tax_cents"]) == (425, -100)
@@ -369,7 +374,7 @@ def test_every_import_page_keeps_the_ingress_prefix(client, account):
 def test_transactions_survive_a_restart(client, account, tmp_path):
     import_file(client, bbva_xlsx())
     page = text(create_app(tmp_path, allowed_ip=None).test_client().get("/transactions"))
-    assert "Abono de nómina" in page and "1.100,00 €" in page
+    assert "Nómina" in page and "1.100,00 €" in page
 
 
 def test_version_1_of_the_database_gets_the_new_tables(tmp_path):

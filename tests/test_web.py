@@ -7,7 +7,18 @@ from app.main import MAX_UPLOAD_BYTES, create_app
 from conftest import INGRESS_PATH
 from extracts import bbva_xlsx, trade_republic_csv
 
-PAGES = ["/", "/transactions", "/import", "/more", "/accounts", "/diagnostics", "/missing"]
+PAGES = [
+    "/",
+    "/transactions",
+    "/import",
+    "/more",
+    "/accounts",
+    "/diagnostics",
+    "/missing",
+    "/categories",
+    "/rules",
+    "/transfers",
+]
 
 
 def add_account(client, name="Cuenta inventada", bank="Banco Inventado"):

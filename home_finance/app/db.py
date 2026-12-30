@@ -81,6 +81,63 @@ MIGRATIONS = [
     ALTER TABLE import_drafts ADD COLUMN content TEXT;
     ALTER TABLE import_drafts ADD COLUMN error TEXT;
     """,
+    """
+    -- "key" names an initial category for the code, because the user can rename it.
+    CREATE TABLE categories (
+        id INTEGER PRIMARY KEY,
+        key TEXT UNIQUE,
+        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        kind TEXT NOT NULL CHECK (kind IN ('expense', 'income'))
+    ) STRICT;
+    INSERT INTO categories (key, name, kind) VALUES
+        ('groceries', 'Supermercado', 'expense'),
+        ('restaurants', 'Restaurantes', 'expense'),
+        ('housing', 'Vivienda', 'expense'),
+        ('utilities', 'Suministros', 'expense'),
+        ('transport', 'Transporte', 'expense'),
+        ('health', 'Salud', 'expense'),
+        ('kids', 'Niños', 'expense'),
+        ('clothes', 'Ropa', 'expense'),
+        ('home', 'Hogar', 'expense'),
+        ('leisure', 'Ocio', 'expense'),
+        ('subscriptions', 'Suscripciones', 'expense'),
+        ('insurance', 'Seguros', 'expense'),
+        ('taxes', 'Impuestos', 'expense'),
+        ('income', 'Ingresos', 'income'),
+        ('other', 'Otros', 'expense');
+
+    -- The newest rule wins, so the ids are never used again.
+    CREATE TABLE rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        match_type TEXT NOT NULL CHECK (match_type IN ('merchant', 'contains')),
+        pattern TEXT NOT NULL,
+        words TEXT NOT NULL,
+        type TEXT NOT NULL CHECK (type IN ('normal', 'transfer', 'cash')),
+        category_id INTEGER REFERENCES categories (id) ON DELETE CASCADE,
+        UNIQUE (match_type, words)
+    ) STRICT;
+
+    ALTER TABLE transactions ADD COLUMN merchant TEXT;
+    ALTER TABLE transactions ADD COLUMN type TEXT NOT NULL DEFAULT 'normal'
+        CHECK (type IN ('normal', 'transfer', 'cash'));
+    ALTER TABLE transactions ADD COLUMN category_id INTEGER
+        REFERENCES categories (id) ON DELETE SET NULL;
+    -- 'rule', 'user', 'merchant' (an earlier choice) or 'bank' (shop, shop type or movement type).
+    ALTER TABLE transactions ADD COLUMN category_source TEXT;
+    ALTER TABLE transactions ADD COLUMN rule_id INTEGER REFERENCES rules (id) ON DELETE SET NULL;
+    CREATE INDEX transactions_by_merchant ON transactions (merchant);
+    CREATE INDEX transactions_by_category ON transactions (category_id);
+    CREATE INDEX transactions_by_rule ON transactions (rule_id);
+    CREATE INDEX transactions_by_amount ON transactions (amount_cents, booked_on);
+
+    -- Pairs that look like a transfer between accounts, and are not.
+    CREATE TABLE refused_transfers (
+        out_id INTEGER NOT NULL REFERENCES transactions (id) ON DELETE CASCADE,
+        in_id INTEGER NOT NULL REFERENCES transactions (id) ON DELETE CASCADE,
+        PRIMARY KEY (out_id, in_id)
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX refused_transfers_by_in ON refused_transfers (in_id);
+    """,
 ]
 
 

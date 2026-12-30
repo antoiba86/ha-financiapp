@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 
+from .categorise import classify_new
 from .db import transaction
 from .importers.columns import HEADER_SEARCH_ROWS, signature
 from .importers.duplicates import Stored, find_duplicates
@@ -217,6 +218,7 @@ def save_import(
             for row in wanted
         ],
     )
+    classify_new(connection)
     connection.executemany(
         "INSERT OR IGNORE INTO import_skips (batch_id, transaction_id) VALUES (?, ?)",
         [
