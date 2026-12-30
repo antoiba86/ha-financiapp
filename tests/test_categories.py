@@ -153,6 +153,33 @@ def test_the_detail_page(client, database):
     assert 'name="all" checked>' in page and "Tienes 2 movimientos" in page
 
 
+@pytest.mark.parametrize(
+    ("description", "chosen"),
+    [
+        ("Mercadona", [str(GROCERIES)]),
+        ("Ret. efectivo a debito", ["cash"]),
+        ("Tienda falsa", []),
+    ],
+)
+def test_the_form_shows_the_current_choice(client, database, description, chosen):
+    page = text(client.get(f"/transactions/{add(database, description)}"))
+    assert re.findall(r'<option value="(\w+)" selected>', page) == chosen
+
+
+@pytest.mark.parametrize("query", ["", "?page=x", "?page=0"])
+def test_a_page_that_is_not_valid_is_left_out_of_the_way_back(client, database, query):
+    item = add(database, "Tienda falsa")
+    page = text(client.get(f"/transactions/{item}{query}"))
+    assert f'href="{INGRESS_PATH}/transactions">Volver a los movimientos</a>' in page
+
+
+def test_a_wrong_rule_keeps_the_words(client, database):
+    assert 'name="text" value=""' in text(client.get("/rules"))
+    page = text(client.post("/rules", data={"text": "banco falso", "target": ""}))
+    assert 'name="text" value="banco falso"' in page
+    assert '<option value="1">Supermercado</option>' in page
+
+
 def test_a_choice_returns_to_the_same_list(client, database):
     item = add(database, "Tienda falsa")
     url = f"/transactions/{item}?account=1&month=2031-02&category=none&page=2&other=x"
@@ -305,8 +332,22 @@ def test_categories_can_be_added_changed_and_deleted(client, database):
 def test_a_wrong_category_is_explained(client, database, url, form, message):
     response = client.post(url, data=form)
     assert response.status_code == 422
-    assert message in text(response)
+    assert f'role="alert">{message}</p>' in text(response)
     assert len(categorise.list_categories(database)) == 15
+
+
+def test_the_longest_name_of_a_category(client, database):
+    response = client.post("/categories", data={"name": "a" * 40, "kind": "income"})
+    assert (response.status_code, response.headers["Location"]) == (
+        303,
+        f"{INGRESS_PATH}/categories",
+    )
+    assert "a" * 40 in names(text(client.get("/categories")))
+
+
+def test_a_category_without_a_name_field_is_explained(client, database):
+    page = text(client.post("/categories", data={"kind": "income"}))
+    assert "Escribe el nombre de la categoría." in page
 
 
 def test_what_does_not_exist(client, database):

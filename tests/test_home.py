@@ -9,7 +9,8 @@ from test_import import text
 from app import categorise, dates, db
 from app.categorise import Target, classify_new
 from app.periods import format_days, format_period, period_dates, shift_month
-from app.reports import make_bars
+from app.reports import Bar, make_bars
+from app.transactions import _csv_amount, _csv_text
 from conftest import INGRESS_PATH
 
 TODAY = date(2031, 3, 20)
@@ -81,6 +82,16 @@ def test_make_bars():
     assert [(bar.width, bar.share) for bar in make_bars(rows)] == [(100, 86), (33, 29), (0, 0)]
     assert [(bar.width, bar.share) for bar in make_bars([("1", "A", -5)])] == [(0, 0)]
     assert make_bars([]) == []
+    # One cent is the smallest whole, and a zero beside it gets no bar.
+    assert make_bars([("1", "A", 1), ("2", "B", 0)]) == [
+        Bar("1", "A", 1, 100, 100),
+        Bar("2", "B", 0, 0, 0),
+    ]
+    # Refunds as large as the spending leave a total of zero, so no share exists.
+    assert [(bar.width, bar.share) for bar in make_bars([("1", "A", 5), ("2", "B", -5)])] == [
+        (100, 0),
+        (0, 0),
+    ]
 
 
 def test_the_first_steps(client, tmp_path):
@@ -144,6 +155,13 @@ def test_a_month_in_the_past_is_compared_complete(client, database):
     assert " que en " not in home(client, "2031-01")
 
 
+def test_the_last_day_of_a_short_month_compares_the_complete_month(client, database, monkeypatch):
+    monkeypatch.setattr(dates, "today", lambda: date(2031, 2, 28))
+    add(database, "2031-01-31", -1000)
+    add(database, "2031-02-28", -3000)
+    assert "20,00 € más que en enero" in home(client)
+
+
 def test_a_short_month_is_compared_until_its_end(client, database, monkeypatch):
     monkeypatch.setattr(dates, "today", lambda: date(2031, 3, 30))
     add(database, "2031-02-28", -1000)
@@ -193,6 +211,13 @@ def test_several_months(client, database):
     assert '<option value="2030" selected>Año 2030</option>' in page
     # One month needs no average.
     assert "Una media" not in page and "Gastos por mes" not in page
+
+
+def test_the_years_are_listed_the_newest_first(client, database):
+    for day in ("2029-05-01", "2031-01-01", "2030-01-01"):
+        add(database, day, -100)
+    page = home(client)
+    assert re.findall(r'<option value="(\d{4})"', page) == ["2031", "2030", "2029"]
 
 
 def test_what_to_review(client, database):
@@ -284,6 +309,25 @@ def test_the_download(client, database):
     ]
     everything = client.get("/transactions/export").data.decode()
     assert "Cajero;Efectivo;;-7,00" in everything
+
+
+@pytest.mark.parametrize("start", ["=", "+", "-", "@", "\t", "\r"])
+def test_a_formula_becomes_text(start):
+    assert _csv_text(f"{start}1") == f"'{start}1"
+    assert _csv_text(f"a{start}1") == f"a{start}1"
+
+
+def test_csv_amounts():
+    amounts = {None: "", 0: "0,00", 9: "0,09", -99: "-0,99", 100: "1,00", -123405: "-1234,05"}
+    assert {cents: _csv_amount(cents) for cents in amounts} == amounts
+
+
+def test_the_names_of_the_user_are_not_formulas(client, database):
+    add(database, "2031-03-04", -100, "Mercadona")
+    database.execute("UPDATE accounts SET name = '=A' WHERE id = 1")
+    database.execute("UPDATE categories SET name = '=C' WHERE id = 1")
+    row = client.get("/transactions/export").data.decode().splitlines()[1]
+    assert row == "04/03/2031;;'=A;Mercadona;Normal;'=C;-1,00;;Mercadona"
 
 
 def test_a_choice_returns_to_the_search(client, database):
