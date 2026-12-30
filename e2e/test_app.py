@@ -140,6 +140,15 @@ def test_import_and_undo(app: Page):
     go_to(app, "Movimientos")
     expect(app.get_by_role("listitem")).to_have_count(3)
     check_layout(app)
+    app.locator("select[name=account]").select_option(label=account)
+    app.locator("select[name=month]").select_option(label="Febrero 2031")
+    app.get_by_role("button", name="Ver").click()
+    expect(app).to_have_url(re.compile(r"account=\d+&month=2031-02$"))
+    expect(app.get_by_role("listitem")).to_have_count(3)
+    check_layout(app, "movimientos filtrados")
+    go_to(app, "Inicio")
+    app.get_by_role("main").get_by_role("link", name=account).click()
+    expect(app.get_by_role("listitem")).to_have_count(3)
 
     # The same file again: nothing is new.
     upload(app, account, "bbva.xlsx", bbva_xlsx())

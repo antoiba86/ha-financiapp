@@ -1,6 +1,6 @@
-{% macro movement(booked_on, description, name, amount) -%}
+{% macro movement(booked_on, description, name, amount, account=none) -%}
 {% set parts = description.split(' | ') %}
-<span><strong>{{ name or parts[0] }}</strong><small>{{ booked_on|day }}{% if parts|length > 1 %} · {{ parts[1:]|join(' · ') }}{% endif %}</small></span>
+<span><strong>{{ name or parts[0] }}</strong><small>{{ booked_on|day }}{% if parts|length > 1 %} · {{ parts[1:]|join(' · ') }}{% endif %}</small>{% if account %}<small>{{ account }}</small>{% endif %}</span>
 <span class="amount">{{ amount|money }}</span>
 {%- endmacro %}
 {% macro plural(count, one, many) -%}

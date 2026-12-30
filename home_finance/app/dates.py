@@ -5,6 +5,11 @@ from datetime import date, datetime
 
 DATE_FORMATS = ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y", "%Y/%m/%d", "%d/%m/%y")
 
+MONTHS = (
+    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre",
+    "Octubre", "Noviembre", "Diciembre",
+)  # fmt: skip
+
 
 class DateError(ValueError):
     """The value is not a date in the expected format."""
@@ -40,3 +45,9 @@ def detect_date_format(values: Iterable[object]) -> str:
 
 def format_date(value: date) -> str:
     return value.strftime("%d/%m/%Y")
+
+
+def format_month(value: str) -> str:
+    """Turn "2031-02" into "Febrero 2031"."""
+    year, month = value.split("-")
+    return f"{MONTHS[int(month) - 1]} {year}"

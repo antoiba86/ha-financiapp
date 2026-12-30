@@ -1,6 +1,7 @@
 """Flask app and routes."""
 
 import logging
+import math
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -9,19 +10,19 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from werkzeug.wrappers import Response as BaseResponse
 
 from . import db, import_routes
-from .dates import format_date
+from .dates import format_date, format_month
 from .import_reader import ImportReader
 from .importers.extract import LayoutError, detect_layout, parse_extract
 from .importers.readers import ReadError, read_table
 from .ingress import INGRESS_IP, IngressPrefix
 from .money import format_amount
+from .transactions import PAGE_SIZE, add_up, list_months, list_page, read_filters
 from .version import app_version, build_id
 
 PORT = 8099
 DATA_DIR = Path("/data")
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 MAX_FIELD_LENGTH = 60
-SHOWN_TRANSACTIONS = 200
 
 ERROR_MESSAGES = {
     400: "La petición no es válida.",
@@ -50,6 +51,7 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     app.wsgi_app = IngressPrefix(app.wsgi_app)  # type: ignore[method-assign]
     app.jinja_env.filters["money"] = format_amount
     app.jinja_env.filters["day"] = lambda value: format_date(date.fromisoformat(str(value)))
+    app.jinja_env.filters["month"] = format_month
     build = build_id()
 
     def get_db() -> sqlite3.Connection:
@@ -107,17 +109,29 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
 
     @app.get("/transactions")
     def transactions() -> str:
-        rows = (
-            get_db()
-            .execute(
-                "SELECT booked_on, amount_cents, raw_description, bank_name FROM transactions "
-                "ORDER BY booked_on DESC, id LIMIT ?",
-                (SHOWN_TRANSACTIONS,),
-            )
-            .fetchall()
+        connection = get_db()
+        accounts = account_list()
+        months = list_months(connection)
+        filters = read_filters(
+            request.args.get("account"),
+            request.args.get("month"),
+            {account["id"] for account in accounts},
+            months,
         )
-        total = get_db().execute("SELECT count(*) FROM transactions").fetchone()[0]
-        return render_template("transactions.html", rows=rows, total=total)
+        totals = add_up(connection, filters)
+        pages = max(1, math.ceil(totals.count / PAGE_SIZE))
+        page = min(max(1, request.args.get("page", 1, type=int)), pages)
+        return render_template(
+            "transactions.html",
+            accounts=accounts,
+            months=months,
+            filters=filters,
+            totals=totals,
+            rows=list_page(connection, filters, page),
+            page=page,
+            pages=pages,
+            several=filters.account_id is None and len(accounts) > 1,
+        )
 
     reader = ImportReader(database)
     app.extensions["import_reader"] = reader

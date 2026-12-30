@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- **Transactions by account and month.** Select an account and a month in **Movimientos** to see
+  their transactions, with the money in and out. You can now go back through the complete history.
+- **Accounts on the home page.** Select an account in **Inicio** to see its transactions.
+
 ## 0.3.1
 
 - **Files are read in the background.** The page shows the percentage and the row that the app
