@@ -294,7 +294,7 @@ def test_categories_rules_and_transfers(app: Page):
     shop.first.get_by_role("link").click()
     check_layout(app)
     app.locator("select[name=target]").select_option(label="Ocio")
-    app.get_by_role("button", name="Guardar").click()
+    app.get_by_role("button", name="Guardar", exact=True).click()
     expect(shop.filter(has_text="Ocio")).to_have_count(2)
 
     app.get_by_role("link", name="1 posible traspaso").click()
@@ -403,6 +403,37 @@ def test_categories_rules_and_transfers(app: Page):
         rules.first.locator("summary").click()
         rules.first.get_by_role("button", name="Sí, eliminar").click()
         expect(rules).to_have_count(left)
+
+    # One name for every transaction of the shop, and another one for two marked transactions.
+    go_to(app, "Movimientos")
+    shop.first.get_by_role("link").click()
+    app.get_by_label("Nombre").fill("La Esquina")
+    expect(
+        app.get_by_role("checkbox", name="Usarlo siempre para «Tienda Inventada»")
+    ).to_be_checked()
+    check_layout(app, "cambiar el nombre")
+    app.get_by_role("button", name="Guardar el nombre").click()
+    expect(app.get_by_role("heading", name="La Esquina")).to_be_visible()
+    go_to(app, "Movimientos")
+    expect(table_rows(app, "La Esquina")).to_have_count(2)
+    app.get_by_role("link", name="Cambiar varios").click()
+    for number in range(2):
+        app.get_by_role("checkbox", name="La Esquina").nth(number).check()
+    # The picture changes the size of the window, and the bar at the bottom moves for a moment. A
+    # press just after it would miss the button, so the picture goes first.
+    check_layout(app, "cambiar varios nombres")
+    app.get_by_label("Nombre").fill("Viaje")
+    # A label on two lines means that its field is too narrow.
+    label = app.locator(".dock label", has_text="Categoría").bounding_box()
+    assert label["height"] < 90
+    app.get_by_role("button", name="Cambiar 2").click()
+    expect(table_rows(app, "Viaje")).to_have_count(2)
+    go_to(app, "Más", "Reglas")
+    expect(rules.first).to_contain_text("Nombre: La Esquina")
+    check_layout(app, "reglas con nombre")
+    rules.first.locator("summary").click()
+    rules.first.get_by_role("button", name="Sí, eliminar").click()
+    expect(rules).to_have_count(0)
 
     go_to(app, "Más", "Categorías")
     app.get_by_label("Nombre").last.fill("Mascotas")

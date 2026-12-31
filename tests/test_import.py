@@ -111,6 +111,9 @@ def test_a_transaction_keeps_what_the_bank_gave(client, account, database):
         "category_id": 1,
         "category_source": "bank",
         "rule_id": None,
+        "bank_merchant": "Tienda Falsa",
+        "own_name": None,
+        "name_rule_id": None,
     }
     # 5.25 of interest less 1.00 of tax is the money that arrived.
     assert (rows[2]["amount_cents"], rows[2]["tax_cents"]) == (425, -100)

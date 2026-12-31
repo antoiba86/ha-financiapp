@@ -7,14 +7,15 @@
 <h1>Reglas</h1>
 <section class="card">
   <h2>Nueva regla</h2>
-  <p>Si el texto del banco contiene estas palabras, el movimiento tendrá esta categoría. También cambia los que ya tienes, menos los que cambiaste a mano.</p>
+  <p>Si el texto del banco contiene estas palabras, el movimiento tendrá este nombre, esta categoría o las dos cosas. También cambia los que ya tienes, menos los que cambiaste a mano.</p>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="{{ url_for('create_rule') }}">
     <label>Palabras <input name="text" value="{{ text }}" maxlength="40" required autocomplete="off"></label>
+    <label>Nombre <input name="name" value="{{ name }}" maxlength="{{ max_length }}" placeholder="No cambiar" autocomplete="off"></label>
     <label>Categoría
-      <select name="target" required>
-        <option value="">Elige una categoría</option>
-        {{ target_options(categories) }}
+      <select name="target">
+        <option value="">No cambiar</option>
+        {{ target_options(categories, chosen) }}
       </select>
     </label>
     <button>Añadir regla</button>
@@ -27,7 +28,7 @@
   <ul class="list">
     {% for rule in rules %}
     <li>
-      <span><strong>{{ rule.pattern }}</strong><small>{{ 'Comercio' if rule.match_type == 'merchant' else 'Contiene estas palabras' }} · {{ target_name(rule) }}</small><small>{{ plural(rule.used, 'movimiento', 'movimientos') }}</small></span>
+      <span><strong>{{ rule.pattern }}</strong><small>{{ 'Comercio' if rule.match_type == 'merchant' else 'Contiene estas palabras' }}</small>{% if rule.name %}<small>Nombre: {{ rule.name }}</small>{% endif %}{% if rule.sets_category %}<small>Categoría: {{ target_name(rule) }}</small>{% endif %}<small>{{ plural(rule.used, 'movimiento', 'movimientos') }}</small></span>
       <details class="confirm">
         <summary aria-label="Eliminar la regla {{ rule.pattern }}">Eliminar</summary>
         <form method="post" action="{{ url_for('delete_rule', rule_id=rule.id) }}"><button class="danger">Sí, eliminar</button></form>

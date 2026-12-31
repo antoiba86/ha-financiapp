@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+
+- **Change the name of a transaction.** The name can be for one transaction or for all
+  with the same bank name, also the future ones. You always see the original text of the bank below.
+- **Rules for names.** In **Reglas**, a rule can give a name, a category or both.
+- **Change several names.** **Cambiar varios** also changes the name of the transactions that you mark.
+
 ## 0.9.0
 
 - **A table of transactions.** On a computer, **Movimientos** is a table with the date, merchant,
