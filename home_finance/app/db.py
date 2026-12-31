@@ -257,6 +257,26 @@ MIGRATIONS = [
     ) STRICT;
     CREATE INDEX ticket_items_by_ticket ON ticket_items (ticket_id);
     """,
+    """
+    -- The bank charge of a ticket. 'auto' is a link of the app, and 'user' is one of the user.
+    CREATE TABLE ticket_matches (
+        ticket_id INTEGER PRIMARY KEY REFERENCES tickets (id) ON DELETE CASCADE,
+        transaction_id INTEGER NOT NULL UNIQUE REFERENCES transactions (id) ON DELETE CASCADE,
+        confirmed_by TEXT NOT NULL CHECK (confirmed_by IN ('auto', 'user'))
+    ) STRICT;
+
+    -- Pairs that look right, and are not.
+    CREATE TABLE refused_matches (
+        ticket_id INTEGER NOT NULL REFERENCES tickets (id) ON DELETE CASCADE,
+        transaction_id INTEGER NOT NULL REFERENCES transactions (id) ON DELETE CASCADE,
+        PRIMARY KEY (ticket_id, transaction_id)
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX refused_matches_by_transaction ON refused_matches (transaction_id);
+
+    -- The user says that the bank will never show this ticket.
+    ALTER TABLE tickets ADD COLUMN no_charge INTEGER NOT NULL DEFAULT 0
+        CHECK (no_charge IN (0, 1));
+    """,
 ]
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0
+
+- **Tickets and their bank charge.** The app links a ticket to its charge when the amount, the date and
+  the shop agree. If it is not sure, it asks you, and it remembers the name that the bank uses.
+- **Pendiente del banco.** **Inicio** shows the tickets that the bank has not charged yet. They are not in
+  your spending until the charge arrives, so nothing counts twice.
+- **The products of a purchase.** A transaction shows the products of its ticket, and you can search for
+  them in **Movimientos**.
+
 ## 0.14.0
 
 - **Tickets from an automation.** Home Assistant sends the photo of a ticket, its data as JSON, or both.
