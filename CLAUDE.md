@@ -101,7 +101,8 @@ tests/
 - `tickets`: id, file_path, file_sha256, status, merchant, purchased_at, total_cents, payment_method, raw_json, model, error
   `card_cents` is the bank charge. It is less than the total when points or a balance pay a part.
 - `ticket_items`: id, ticket_id, raw_name, name, quantity, unit, unit_price_cents, total_cents, category_id
-- `ticket_matches`: ticket_id, transaction_id, amount_cents, confirmed_by (auto/user)
+- `ticket_matches`: ticket_id, transaction_id, confirmed_by (auto/user). One ticket has one charge.
+- `refused_matches`: ticket_id, transaction_id
 
 Ticket statuses: `queued`, `processing`, `needs_review`, `confirmed`, `failed`.
 
@@ -170,10 +171,11 @@ as the other services on the Mac mini (8192) and never send `keep_alive`, so Oll
 
 - Candidates: same amount as `card_cents`, charge dated from 1 day before to 5 days after the ticket.
 - Score by date distance and merchant similarity. Bank names often differ from the shop name, so remember confirmed pairs.
-- Link automatically only when there is one clear candidate. Otherwise ask me.
+- Link automatically only when there is one clear candidate: the shop name is similar or known, and no other ticket fits the charge. Otherwise ask me.
+- A charge 6 to 15 days later is only a suggestion. I can also choose a charge by hand, or say that there will be none.
 - A matched ticket adds detail to the charge and never counts as extra spending.
 - The ATM withdrawal already counts as spending. A ticket paid in cash gives detail about that cash and never counts as extra spending.
-- Tickets with no charge yet stay pending and are checked again after each bank import.
+- Tickets with no charge yet stay pending and are checked again after each bank import. The home page shows their total on its own line, "Pendiente del banco", outside the spending.
 
 ## Phases
 

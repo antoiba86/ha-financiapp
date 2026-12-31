@@ -78,8 +78,14 @@ class Totals:
     transfer_count: int
 
 
+# What the user wrote, or the products of the ticket. A discount is not a product.
+PRODUCT = (
+    "coalesce(product, (SELECT group_concat(ticket_items.name, ', ' ORDER BY ticket_items.id) "
+    "FROM ticket_matches JOIN ticket_items USING (ticket_id) "
+    "WHERE transaction_id = transactions.id AND coalesce(ticket_items.total_cents, 1) > 0))"
+)
 FROM = (
-    "FROM transactions JOIN accounts ON accounts.id = account_id "
+    "FROM transactions JOIN accounts ON accounts.id = account_id "  # noqa: S608 (constants only)
     "LEFT JOIN categories ON categories.id = category_id "
     "WHERE (:account IS NULL OR account_id = CAST(:account AS INTEGER)) "
     "AND (:first IS NULL OR booked_on BETWEEN :first AND :last) "
@@ -88,7 +94,7 @@ FROM = (
     "ELSE :category IS NULL OR category_id = CAST(:category AS INTEGER) END "
     "AND (:ids IS NULL OR transactions.id IN (SELECT value FROM json_each(:ids))) "
     "AND (:words IS NULL OR abs(amount_cents) = :cents "
-    "OR instr(normalise(concat_ws(' ', merchant, raw_description, product)), :words)) "
+    f"OR instr(normalise(concat_ws(' ', merchant, raw_description, {PRODUCT})), :words)) "
 )
 # Money received in an expense category is a refund, so it makes the spending smaller. Without a
 # category, only the sign can decide.
@@ -161,8 +167,8 @@ def add_up(connection: sqlite3.Connection, filters: Filters) -> Totals:
 
 def list_page(connection: sqlite3.Connection, filters: Filters, page: int) -> list[sqlite3.Row]:
     return connection.execute(
-        "SELECT transactions.id, booked_on, amount_cents, merchant, product, type, "
-        f"categories.name AS category, accounts.name AS account {FROM}"
+        "SELECT transactions.id, booked_on, amount_cents, merchant, "
+        f"{PRODUCT} AS product, type, categories.name AS category, accounts.name AS account {FROM}"
         "ORDER BY booked_on DESC, transactions.id LIMIT :limit OFFSET :offset",
         filters.values | {"limit": PAGE_SIZE, "offset": (page - 1) * PAGE_SIZE},
     ).fetchall()
@@ -175,7 +181,8 @@ def export_csv(connection: sqlite3.Connection, filters: Filters) -> str:
     writer.writerow(CSV_COLUMNS)
     rows = connection.execute(
         "SELECT booked_on, value_on, accounts.name AS account, merchant, type, "
-        "categories.name AS category, amount_cents, balance_cents, raw_description, product "
+        f"categories.name AS category, amount_cents, balance_cents, raw_description, "
+        f"{PRODUCT} AS product "
         f"{FROM} ORDER BY booked_on DESC, transactions.id",
         filters.values,
     )

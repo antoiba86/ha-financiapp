@@ -537,6 +537,70 @@ def test_a_ticket(app: Page):
     expect(item).to_have_count(0)
 
 
+def test_a_ticket_and_its_charge(app: Page):
+    def send(merchant: str, day: str, total: str) -> None:
+        answer = app.request.post(
+            START + "api/intake/ticket",
+            headers={"X-Intake-Token": "invented-token-for-the-tests"},
+            data={"merchant": merchant, "date": day, "total": total,
+                  "items": [{"name": "Tostada falsa", "total": total}]},
+        )  # fmt: skip
+        assert answer.json()["status"] == "saved"
+
+    def open_ticket(merchant: str) -> None:
+        go_to(app, "Más", "Tickets")
+        app.get_by_role("listitem").filter(has_text=merchant).get_by_role("link").click()
+        expect_heading(app, "Ticket")
+
+    day = datetime.now().astimezone().date() - timedelta(days=4)
+    row = [None, f"{day:%d/%m/%Y}", f"{day:%d/%m/%Y}", "Grupo raro", "Pago con tarjeta", -7.35,
+           "EUR", 92.65, "EUR", "GRUPO RARO"]  # fmt: skip
+    add_account(app, "Cuenta A")
+    send("Desayunos Falsos", day.isoformat(), "7,35")
+    send("Kiosco Inventado", day.isoformat(), "3,10")
+    go_to(app, "Más", "Tickets")
+    expect(app.get_by_role("heading", name="Pendientes del banco (2)")).to_be_visible()
+    upload(app, "Cuenta A", "nuevo.xlsx", bbva_xlsx([row]))
+    app.get_by_role("button", name="Importar").click()
+    go_to(app, "Inicio")
+    expect(app.get_by_role("link", name="1 ticket por unir a su cargo")).to_be_visible()
+    expect(app.get_by_role("link", name="Pendiente del banco")).to_contain_text("3,10")
+    check_layout(app, "inicio con pendientes")
+    app.get_by_role("link", name="Pendiente del banco").click()
+    expect(app.get_by_role("heading", name="Por unir a su cargo (1)")).to_be_visible()
+    check_layout(app, "tickets y cargos")
+    open_ticket("Desayunos Falsos")
+    check_layout(app, "ticket con candidato")
+    app.get_by_role("button", name="Es este", exact=True).click()
+    expect(app.get_by_text("Lo elegiste tú.")).to_be_visible()
+    check_layout(app, "ticket unido")
+    app.get_by_role("link", name="Grupo raro").click()
+    expect_heading(app, "Movimiento")
+    expect(app.get_by_text("Tostada falsa").first).to_be_visible()
+    check_layout(app, "movimiento con ticket")
+    open_ticket("Kiosco Inventado")
+    expect(app.get_by_text("Pendiente del banco: 3,10")).to_be_visible()
+    app.get_by_text("Elegir otra opción").click()
+    check_layout(app, "ticket pendiente")
+    app.get_by_role("button", name="No tendrá cargo").click()
+    expect(app.get_by_text("Este ticket no tiene cargo en el banco.")).to_be_visible()
+    for merchant in ("Desayunos Falsos", "Kiosco Inventado"):
+        open_ticket(merchant)
+        app.get_by_text("Eliminar este ticket").click()
+        app.get_by_role("button", name="Sí, eliminar").click()
+        expect_heading(app, "Tickets")
+    go_to(app, "Importar")
+    app.get_by_role("link", name="nuevo.xlsx").click()
+    app.get_by_text("Deshacer esta importación").click()
+    app.get_by_role("button", name="Sí, deshacer").click()
+    expect_heading(app, "Importar")
+    go_to(app, "Más", "Cuentas")
+    item = app.get_by_role("listitem").filter(has_text="Cuenta A")
+    item.locator("summary").click()
+    item.get_by_role("button", name="Sí, eliminar").click()
+    expect(item).to_have_count(0)
+
+
 def test_a_file_from_an_automation(app: Page):
     add_account(app, "Cuenta A")
     answer = app.request.post(

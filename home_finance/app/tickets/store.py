@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ..db import transaction
 from ..imports import original_file, store_file
+from ..matching import link_clear
 from .reading import Item, Ticket
 
 MAX_INTERRUPTIONS = 3
@@ -218,6 +219,7 @@ def _write(connection: sqlite3.Connection, ticket_id: int, ticket: Ticket) -> No
             for item in ticket.items
         ],
     )
+    link_clear(connection)
 
 
 def read_again(connection: sqlite3.Connection, ticket_id: int, turn: int) -> bool:

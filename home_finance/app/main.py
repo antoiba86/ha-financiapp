@@ -23,6 +23,7 @@ from .import_reader import ImportReader
 from .importers.extract import LayoutError, detect_layout, parse_extract
 from .importers.readers import ReadError, read_table
 from .ingress import INGRESS_IP, IngressPrefix, is_internal
+from .matching import link_clear
 from .money import format_amount
 from .options import Options, read_options
 from .tickets.queue import Reader, TicketReader
@@ -168,11 +169,12 @@ def create_app(
 
 
 def classify_stored(database: Path) -> None:
-    """Classify the transactions that an older version stored."""
+    """Classify and link what an older version stored."""
     connection = db.connect(database)
     try:
         with db.transaction(connection):
             classify_new(connection)
+            link_clear(connection)
     finally:
         connection.close()
 
