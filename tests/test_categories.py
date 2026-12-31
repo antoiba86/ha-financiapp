@@ -10,6 +10,7 @@ from app.main import create_app
 from conftest import INGRESS_PATH
 from extracts import bbva_xlsx
 
+NOTHING_CHOSEN = "Elige una categoría o escribe un nombre."
 GROCERIES, RESTAURANTS, UTILITIES, INCOME, OTHER = 1, 2, 4, 14, 15
 
 
@@ -79,7 +80,10 @@ def test_a_choice_for_the_whole_shop_makes_a_rule(client, database):
     for item in (first, second, third, add(database, "Mercadona")):
         assert state(database, item) == ("normal", RESTAURANTS, "rule")
     page = text(client.get("/rules"))
-    assert "<strong>Mercadona</strong><small>Comercio · Restaurantes</small>" in page
+    assert (
+        "<strong>Mercadona</strong><small>Comercio</small><small>Categoría: Restaurantes</small>"
+        in page
+    )
     assert "<small>4 movimientos</small>" in page
     assert "Sale de tu regla «Mercadona»." in text(client.get(f"/transactions/{second}"))
     # Another choice replaces the rule.
@@ -101,7 +105,10 @@ def test_a_rule_changes_all_except_what_the_user_chose(client, database):
     # A rule wins over the earlier choice.
     assert state(database, add(database, "Adeudo banco falso | N 3")) == ("transfer", None, "rule")
     page = text(client.get("/rules"))
-    assert "<strong>Banco FALSO</strong><small>Contiene estas palabras · No cuenta</small>" in page
+    assert (
+        "<strong>Banco FALSO</strong><small>Contiene estas palabras</small>"
+        "<small>Categoría: No cuenta</small>" in page
+    )
 
 
 def test_a_rule_reads_the_text_of_the_bank_and_the_newest_wins(client, database):
@@ -124,9 +131,14 @@ def test_a_rule_reads_the_text_of_the_bank_and_the_newest_wins(client, database)
         ({"text": "...", "target": "1"}, "Escribe al menos 3 letras o números."),
         ({"text": "x" * 41, "target": "1"}, "Usa como máximo 40 caracteres."),
         ({"text": "x" * 40, "target": "1"}, None),
-        ({"text": "abc", "target": ""}, "Elige una categoría."),
-        ({"text": "abc", "target": "none"}, "Elige una categoría."),
-        ({"text": "abc", "target": "99"}, "Elige una categoría."),
+        ({"text": "abc", "target": ""}, NOTHING_CHOSEN),
+        ({"text": "abc", "target": "", "name": "Nombre"}, None),
+        ({"text": "abc", "target": "1", "name": "-"}, "Escribe un nombre con letras o números."),
+        ({"text": "abc", "target": "none"}, NOTHING_CHOSEN),
+        (
+            {"text": "abc", "target": "99", "name": "Nombre"},
+            NOTHING_CHOSEN,
+        ),
         ({}, "Escribe al menos 3 letras o números."),
     ],
 )

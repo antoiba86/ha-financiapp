@@ -88,9 +88,13 @@ Buying shares or funds counts as spending in **Inversiones**, and selling them c
 
 To change a category, open the transaction, select the category and select **Guardar**. To use it for every transaction of that shop, leave **Usarla siempre** selected. This adds a rule.
 
-To change several transactions, select **Cambiar varios** below the list in **Movimientos**. Mark the transactions, select the category and select the button. This does not add a rule.
+To change a name, open the transaction, write the name and select **Guardar el nombre**. To use it for every transaction with that bank name, also the future ones, leave **Usarlo siempre** selected, which adds a rule. You can always see the original text of the bank below.
 
-To add a rule for some words of the bank text, go to **Más → Reglas**. The newest rule wins. A rule never changes a transaction that you changed by hand.
+If the bank does not name the company or the person, the new name is only for that transaction. For the future ones, add a rule with some words of the bank text.
+
+To change several transactions, select **Cambiar varios** below the list in **Movimientos**. Mark the transactions, then select a category, write a name or do both. This does not add a rule.
+
+To add a rule for some words of the bank text, go to **Más → Reglas**. A rule can give a name, a category or both. The newest rule wins. A rule never changes what you changed by hand.
 
 When the same amount leaves one account and enters another within 5 days, **Movimientos** shows a possible transfer. Until you answer, it counts as spending in one account and as income in the other. If both accounts are yours, answer **Sí** to leave the pair out of your totals.
 

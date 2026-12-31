@@ -12,6 +12,8 @@ from app.balances import Balance, make_chart, month_ends, read_balance
 from app.periods import MonthRule
 from conftest import INGRESS_PATH
 
+NOTHING_CHOSEN = "Elige una categoría o escribe un nombre."
+
 TODAY = date(2031, 3, 20)
 
 
@@ -391,7 +393,12 @@ def test_change_several(client, database):
     [
         ({"target": "10"}, "Marca al menos un movimiento."),
         ({"id": "x", "target": "10"}, "Marca al menos un movimiento."),
-        ({"id": "2", "target": ""}, "Elige una categoría."),
+        ({"id": "2", "target": ""}, NOTHING_CHOSEN),
+        ({"id": "2", "target": "", "name": "..."}, "Escribe un nombre con letras o números."),
+        (
+            {"id": "2", "target": "10", "name": "x" * 101},
+            "Usa como máximo 100 caracteres en el nombre.",
+        ),
         ({"id": "2", "target": "99"}, "Elige una categoría."),
     ],
 )

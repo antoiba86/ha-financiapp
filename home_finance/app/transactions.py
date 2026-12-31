@@ -209,10 +209,14 @@ def find_transaction(connection: sqlite3.Connection, transaction_id: int) -> sql
     row: sqlite3.Row | None = connection.execute(
         "SELECT transactions.*, accounts.name AS account, categories.name AS category, "
         "rules.pattern, (SELECT count(*) FROM transactions AS others "
-        "WHERE others.merchant = transactions.merchant) AS alike "
+        "WHERE others.merchant = transactions.merchant) AS alike, "
+        "(SELECT count(*) FROM transactions AS others "
+        "WHERE others.bank_merchant = transactions.bank_merchant) AS same_bank_name, "
+        "name_rules.pattern AS name_pattern "
         "FROM transactions JOIN accounts ON accounts.id = account_id "
         "LEFT JOIN categories ON categories.id = transactions.category_id "
-        "LEFT JOIN rules ON rules.id = rule_id WHERE transactions.id = ?",
+        "LEFT JOIN rules ON rules.id = rule_id "
+        "LEFT JOIN rules AS name_rules ON name_rules.id = name_rule_id WHERE transactions.id = ?",
         (transaction_id,),
     ).fetchone()
     return row

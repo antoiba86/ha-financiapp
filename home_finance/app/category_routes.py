@@ -15,7 +15,7 @@ from .budgets import add_budgets, list_budgets
 from .categorise import NORMAL, Target
 from .context import get_db
 from .importers.columns import normalise
-from .merchants import CASH, TRANSFER
+from .merchants import CASH, TRANSFER, UNNAMED
 from .periods import LAST_MONTHS, format_period, join_months, shift_month, split_months
 from .reports import (
     SPARK_HEIGHT,
@@ -42,6 +42,7 @@ from .transactions import (
 )
 
 MAX_NAME_LENGTH = 40
+MAX_MERCHANT_LENGTH = 100
 MIN_RULE_LENGTH = 3
 RECENT = 5
 KINDS = {"expense": "Gastos", "income": "Ingresos"}
@@ -63,6 +64,7 @@ def register(app: Flask) -> None:
     app.get("/transactions/export")(export_transactions)
     app.get("/transactions/<int:transaction_id>")(transaction_detail)
     app.post("/transactions/<int:transaction_id>")(categorise_transaction)
+    app.post("/transactions/<int:transaction_id>/name")(rename_transaction)
     app.get("/categories")(categories)
     app.post("/categories")(create_category)
     app.post("/categories/<int:category_id>")(update_category)
@@ -105,6 +107,18 @@ def read_target() -> Target | None:
         return Target(value)
     ids = {str(row["id"]): row["id"] for row in categorise.list_categories(get_db())}
     return Target(NORMAL, ids[value]) if value in ids else None
+
+
+def read_name() -> tuple[str | None, str | None]:
+    """Return the name that the user wrote, or None, and what is wrong with it, or None."""
+    name = " ".join(request.form.get("name", "").split())
+    if not name:
+        return None, None
+    if not normalise(name):
+        return None, "Escribe un nombre con letras o números."
+    if len(name) > MAX_MERCHANT_LENGTH:
+        return None, f"Usa como máximo {MAX_MERCHANT_LENGTH} caracteres en el nombre."
+    return name, None
 
 
 def home() -> str | Response:
@@ -233,6 +247,8 @@ def edit_page(error: str | None = None) -> str:
         categories=categorise.list_categories(connection),
         ticked=set(request.form.getlist("id", type=int)),
         chosen=request.form.get("target"),
+        name=request.form.get("name", ""),
+        max_length=MAX_MERCHANT_LENGTH,
         back=_back_arguments(filters),
         error=error,
     )
@@ -246,10 +262,15 @@ def change_transactions() -> Page:
     ids = request.form.getlist("id", type=int)
     if not ids:
         return edit_page("Marca al menos un movimiento."), 422
+    name, error = read_name()
+    if error:
+        return edit_page(error), 422
     target = read_target()
-    if target is None:
+    if target is None and request.form.get("target"):
         return edit_page("Elige una categoría."), 422
-    changed = categorise.choose_many(get_db(), ids, target)
+    if target is None and name is None:
+        return edit_page("Elige una categoría o escribe un nombre."), 422
+    changed = categorise.change_many(get_db(), ids, target, name)
     back = _back_arguments(current_filters())
     return redirect(url_for("transactions", changed=changed, **back), 303)
 
@@ -262,7 +283,9 @@ def export_transactions() -> Response:
     )
 
 
-def transaction_page(transaction_id: int, error: str | None = None) -> str:
+def transaction_page(
+    transaction_id: int, error: str | None = None, name_error: str | None = None
+) -> str:
     row = find_transaction(get_db(), transaction_id)
     if row is None:
         abort(404)
@@ -273,7 +296,11 @@ def transaction_page(transaction_id: int, error: str | None = None) -> str:
         categories=categorise.list_categories(get_db()),
         chosen=_target_value(row),
         back=_back_arguments(current_filters()),
+        name=request.form.get("name", row["merchant"]),
+        unnamed=row["bank_merchant"] in UNNAMED,
+        max_length=MAX_MERCHANT_LENGTH,
         error=error,
+        name_error=name_error,
     )
 
 
@@ -289,6 +316,17 @@ def categorise_transaction(transaction_id: int) -> Page:
         return transaction_page(transaction_id, "Elige una categoría."), 422
     categorise.choose(get_db(), transaction_id, target, "all" in request.form)
     return redirect(url_for("transactions", **_back_arguments(current_filters())), 303)
+
+
+def rename_transaction(transaction_id: int) -> Page:
+    if find_transaction(get_db(), transaction_id) is None:
+        abort(404)
+    name, error = read_name()
+    if name is None:
+        return transaction_page(transaction_id, name_error=error or "Escribe un nombre."), 422
+    categorise.rename(get_db(), transaction_id, name, "all" in request.form)
+    back = _back_arguments(current_filters())
+    return redirect(url_for("transaction_detail", transaction_id=transaction_id, **back), 303)
 
 
 def categories_page(error: str | None = None) -> str:
@@ -340,6 +378,9 @@ def rules_page(error: str | None = None) -> str:
         rules=categorise.list_rules(get_db()),
         categories=categorise.list_categories(get_db()),
         text=request.form.get("text", ""),
+        name=request.form.get("name", ""),
+        chosen=request.form.get("target"),
+        max_length=MAX_MERCHANT_LENGTH,
         error=error,
     )
 
@@ -355,9 +396,12 @@ def create_rule() -> Page:
         return rules_page(f"Escribe al menos {MIN_RULE_LENGTH} letras o números."), 422
     if len(text) > MAX_NAME_LENGTH:
         return rules_page(f"Usa como máximo {MAX_NAME_LENGTH} caracteres."), 422
-    if target is None or target == Target():
-        return rules_page("Elige una categoría."), 422
-    categorise.add_rule(get_db(), text, target)
+    name, error = read_name()
+    if error:
+        return rules_page(error), 422
+    if target == Target() or (target is None and (name is None or request.form.get("target"))):
+        return rules_page("Elige una categoría o escribe un nombre."), 422
+    categorise.add_rule(get_db(), text, target, name)
     return redirect(url_for("rules"), 303)
 
 

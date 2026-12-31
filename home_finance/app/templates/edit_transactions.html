@@ -5,7 +5,7 @@
 {% block title %}Cambiar varios · Finanzas{% endblock %}
 {% block content %}
 <h1>Cambiar varios</h1>
-<p>Marca los movimientos y elige su categoría. No cambia los demás del mismo comercio.</p>
+<p>Marca los movimientos y cambia su categoría, su nombre o las dos cosas. No cambia los demás del mismo comercio.</p>
 <form method="post" action="{{ url_for('change_transactions', **back) }}" data-select>
 <section class="card">
   <label class="check" data-select-all hidden><input type="checkbox"><span>Marcar todos</span></label>
@@ -20,12 +20,13 @@
 <div class="card dock">
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <label>Categoría
-    <select name="target" required>
-      <option value="">Elige una categoría</option>
+    <select name="target">
+      <option value="">La misma</option>
       <option value="none"{% if chosen == 'none' %} selected{% endif %}>Sin categoría</option>
       {{ target_options(categories, chosen) }}
     </select>
   </label>
+  <label>Nombre <input name="name" value="{{ name }}" maxlength="{{ max_length }}" placeholder="El mismo" autocomplete="off"></label>
   <button data-one="Cambiar 1" data-many="Cambiar #">Cambiar</button>
 </div>
 </form>

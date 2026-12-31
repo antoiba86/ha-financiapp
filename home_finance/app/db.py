@@ -173,6 +173,22 @@ MIGRATIONS = [
     UPDATE transactions SET merchant = NULL
         WHERE normalise(raw_description) LIKE 'adeudo a su cargo%' OR merchant LIKE '%cpvr';
     """,
+    """
+    -- A rule can give a name, a category or both.
+    ALTER TABLE rules ADD COLUMN name TEXT;
+    ALTER TABLE rules ADD COLUMN sets_category INTEGER NOT NULL DEFAULT 1
+        CHECK (sets_category IN (0, 1));
+
+    -- "merchant" is the name that the user sees. "bank_merchant" is the name from the bank text,
+    -- and "own_name" is the one that the user wrote for this transaction only.
+    ALTER TABLE transactions ADD COLUMN bank_merchant TEXT;
+    ALTER TABLE transactions ADD COLUMN own_name TEXT;
+    ALTER TABLE transactions ADD COLUMN name_rule_id INTEGER
+        REFERENCES rules (id) ON DELETE SET NULL;
+    UPDATE transactions SET bank_merchant = merchant;
+    CREATE INDEX transactions_by_bank_merchant ON transactions (bank_merchant);
+    CREATE INDEX transactions_by_name_rule ON transactions (name_rule_id);
+    """,
 ]
 
 
