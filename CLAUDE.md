@@ -117,6 +117,8 @@ Ticket statuses: `queued`, `processing`, `needs_review`, `confirmed`, `failed`.
 
 **Trade Republic amounts.** `tax` and `fee` are separate columns. For tax, the money that moves is `amount` plus `tax`. No sample has a fee yet.
 
+**From an automation.** A file can arrive at the intake endpoint without an account. The app finds the account by the saved columns, the repeated rows and the balance. It imports the file on its own only when the account is clear, the format is known and no row has an error. Otherwise the file waits for me.
+
 **Undo.** Warn when a later batch skipped rows as duplicates of the batch being undone.
 
 **Merchant names.** Clean them per row type and drop changing references such as direct debit numbers, so recurring charges group together.

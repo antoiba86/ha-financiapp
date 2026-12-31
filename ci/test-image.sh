@@ -10,14 +10,16 @@ source ci/image.sh
 
 # Send a request from a given address. Prints the status, the redirect and the page.
 request() {
-  docker run --rm -i --platform "$platform" --network "$name" --ip "$1" \
+  docker run --rm -i --platform "$platform" --network "$name" --ip "$1" -e "TOKEN=${4:-}" \
     --entrypoint python3 "$name" - "$2" "${3:-}" <<'PY'
-import http.client, sys
+import http.client, os, sys
 path, body = sys.argv[1], sys.argv[2]
 connection = http.client.HTTPConnection("172.30.33.10", 8099, timeout=10)
 headers = {"X-Ingress-Path": "/api/hassio_ingress/token"}
 if body:
     headers["Content-Type"] = "application/x-www-form-urlencoded"
+if os.environ["TOKEN"]:
+    headers["X-Intake-Token"] = os.environ["TOKEN"]
 connection.request("POST" if body else "GET", path, body or None, headers)
 response = connection.getresponse()
 print(response.status, response.getheader("Location", ""))
@@ -37,6 +39,14 @@ echo "ok: ingress, version $version, build $build"
 
 [[ "$(request 172.30.33.77 /)" == 403* ]] || fail "another address was accepted"
 echo "ok: other addresses are refused"
+
+file='{"filename": "invented.csv", "content": "YTtiCjE7Mgo="}'
+[[ "$(request 172.30.33.77 /api/intake/extract "$file" "$intake_token")" == 200*'"status":"failed"'* ]] \
+  || fail "the intake did not read the file"
+[[ "$(request 172.30.33.77 /api/intake/extract "$file" wrong)" == 401* ]] \
+  || fail "the intake accepted a wrong token"
+[[ "$(request 172.30.33.77 / "" "$intake_token")" == 403* ]] || fail "the token opened another page"
+echo "ok: the intake needs its token"
 
 [[ "$(request 172.30.32.2 /accounts 'name=Invented&bank=Bank')" == "303 /api/hassio_ingress/token/accounts"* ]] \
   || fail "the account was not created"

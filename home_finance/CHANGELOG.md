@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+- **Import from an automation.** Home Assistant can send an extract to the app when it arrives at a
+  webhook. The app finds the account and answers with the number of new and repeated transactions.
+- **Nothing is guessed.** If the account is not clear or a row has an error, the file waits for you
+  in **Importar**.
+
 ## 0.10.0
 
 - **Change the name of a transaction.** The name can be for one transaction or for all

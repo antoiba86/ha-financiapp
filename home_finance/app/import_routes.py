@@ -69,6 +69,7 @@ def register(app: Flask) -> None:
     app.post("/import")(upload_extract)
     app.get("/import/<int:draft_id>")(import_preview)
     app.get("/import/<int:draft_id>/status")(import_status)
+    app.post("/import/<int:draft_id>/account")(save_account)
     app.get("/import/<int:draft_id>/columns")(import_columns)
     app.post("/import/<int:draft_id>/columns")(save_columns)
     app.post("/import/<int:draft_id>/confirm")(confirm_import)
@@ -77,11 +78,14 @@ def register(app: Flask) -> None:
     app.post("/imports/<int:batch_id>/undo")(undo_import)
 
 
+def list_accounts() -> list[sqlite3.Row]:
+    return get_db().execute("SELECT id, name, bank FROM accounts ORDER BY name").fetchall()
+
+
 def import_page(error: str | None = None, account_id: int | None = None) -> str:
-    accounts = get_db().execute("SELECT id, name, bank FROM accounts ORDER BY name").fetchall()
     return render_template(
         "import.html",
-        accounts=accounts,
+        accounts=list_accounts(),
         drafts=imports.list_drafts(get_db()),
         draft_label=lambda draft: imports.draft_label(draft, get_reader().progress(draft["id"])),
         batches=imports.list_batches(get_db()),
@@ -97,7 +101,7 @@ def find_draft(draft_id: int) -> sqlite3.Row | None:
         .execute(
             "SELECT draft.id, account_id, filename, status, attempts, error, content, layout, "
             "accounts.name AS account, accounts.currency FROM import_drafts AS draft "
-            "JOIN accounts ON accounts.id = account_id WHERE draft.id = ?",
+            "LEFT JOIN accounts ON accounts.id = account_id WHERE draft.id = ?",
             (draft_id,),
         )
         .fetchone()
@@ -110,7 +114,7 @@ def open_draft(draft_id: int) -> sqlite3.Row | Response:
     draft = find_draft(draft_id)
     if draft is None:
         return redirect(url_for("import_file"), 303)
-    if draft["status"] != "ready":
+    if draft["status"] != "ready" or draft["account_id"] is None:
         return redirect(url_for("import_preview", draft_id=draft_id), 303)
     return draft
 
@@ -199,16 +203,46 @@ def import_preview(draft_id: int) -> Page:
             label=imports.draft_label(draft, progress),
             percent=progress and imports.percent(progress),
         )
+    if draft["account_id"] is None:
+        return choose_account_page(draft)
     if not draft["layout"]:
         return redirect(url_for("import_columns", draft_id=draft_id), 303)
     table = Table.load(draft["content"])
     return preview_page(draft, table, imports.load_layout(draft["layout"]))
 
 
+def choose_account_page(draft: sqlite3.Row, error: str | None = None) -> str:
+    return render_template(
+        "import_account.html", draft=draft, accounts=list_accounts(), error=error
+    )
+
+
+def save_account(draft_id: int) -> Page:
+    """Give an account to a file from an automation."""
+    draft = find_draft(draft_id)
+    if draft is None:
+        return redirect(url_for("import_file"), 303)
+    if draft["status"] == "ready" and draft["account_id"] is None:
+        account_id = request.form.get("account", type=int)
+        if account_id is None or account_id not in {row["id"] for row in list_accounts()}:
+            return choose_account_page(draft, "Elige la cuenta del extracto."), 422
+        saved = imports.find_profile(get_db(), account_id, Table.load(draft["content"]))
+        layout = imports.dump_layout(saved) if saved else draft["layout"]
+        get_db().execute(
+            "UPDATE import_drafts SET account_id = ?, layout = ? WHERE id = ?",
+            (account_id, layout, draft_id),
+        )
+    return redirect(url_for("import_preview", draft_id=draft_id), 303)
+
+
 def import_status(draft_id: int) -> dict[str, bool | str | int | None]:
     draft = (
         get_db()
-        .execute("SELECT status, attempts, layout FROM import_drafts WHERE id = ?", (draft_id,))
+        .execute(
+            "SELECT status, attempts, layout, accounts.name AS account FROM import_drafts "
+            "LEFT JOIN accounts ON accounts.id = account_id WHERE import_drafts.id = ?",
+            (draft_id,),
+        )
         .fetchone()
     )
     if draft is None:

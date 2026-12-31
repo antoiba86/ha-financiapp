@@ -1,0 +1,6 @@
+configuration:
+  intake_token:
+    name: Token de entrada
+    description: >-
+      Un texto secreto de al menos 20 caracteres. Una automatización lo necesita para enviar un
+      extracto a la aplicación. Déjalo vacío para no permitirlo.

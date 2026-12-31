@@ -32,6 +32,82 @@ The app marks a row as repeated when the account already has it. If the row is a
 
 To undo an import, open it in **Importar** and select **Deshacer esta importación**.
 
+## Import from an automation
+
+A program on your home network can send an extract to a webhook of Home Assistant. An automation then gives the file to the app.
+
+The app finds the account from the columns of the file and from the transactions that you already have. It imports the file when the account is clear and no row has an error. In other cases the file waits for you in **Importar**. Import the first file of each account by hand, so that the app knows its columns.
+
+### Prepare Home Assistant
+
+1. Think of a secret text of at least 20 characters. Write it in the **Configuration** tab of the app and restart the app.
+2. Add the same text to `secrets.yaml` as `intake_token`.
+3. Copy the `rest_command` of [finance.yaml](https://github.com/antoiba86/ha-financiapp/blob/main/packages/finance.yaml) to your `configuration.yaml`, then restart Home Assistant.
+4. Create an automation, select **Edit in YAML** and paste the text below. Change `webhook_id` to another long secret text.
+
+```yaml
+alias: Finance extract intake
+description: Give a bank extract from a webhook to Home Finance.
+mode: queued
+triggers:
+  - trigger: webhook
+    webhook_id: CHANGE-THIS-TO-A-LONG-SECRET-TEXT
+    allowed_methods:
+      - POST
+    local_only: true
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.json is defined and trigger.json.filename is defined
+         and trigger.json.content is defined }}
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ trigger.json.content | length > 250000 }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: Finanzas
+          message: El archivo es demasiado grande. Súbelo en Importar.
+    else:
+      - action: rest_command.finance_intake_extract
+        data:
+          filename: "{{ trigger.json.filename }}"
+          content: "{{ trigger.json.content }}"
+        response_variable: answer
+      - action: persistent_notification.create
+        data:
+          title: Finanzas
+          message: >-
+            {{ answer.content.message if answer.content is mapping
+               else 'Finanzas ha respondido ' ~ answer.status }}
+# Home Assistant keeps the data of each run. This keeps none, because the data is your extract.
+trace:
+  stored_traces: 0
+```
+
+To get the result on your phone, replace `persistent_notification.create` with the `notify` action of your phone.
+
+### Send a file
+
+Send a `POST` request to `http://YOUR-HOME-ASSISTANT:8123/api/webhook/YOUR-WEBHOOK-ID` with this JSON. The file is in base64.
+
+```json
+{"filename": "extracto.xlsx", "content": "UEsDBBQ..."}
+```
+
+From a computer, write the name of the file and run:
+
+```shell
+FILE=extracto.xlsx
+printf '{"filename": "%s", "content": "%s"}' "$FILE" "$(base64 < "$FILE" | tr -d '\n')" |
+  curl -H "Content-Type: application/json" --data-binary @- "http://YOUR-HOME-ASSISTANT:8123/api/webhook/YOUR-WEBHOOK-ID"
+```
+
+The largest file for an automation is 180 KB. Upload a larger file in **Importar**. The webhook accepts only your home network, and a Tailscale address is not part of it.
+
+Anyone on your home network who knows the address of the webhook can send a file. They cannot see your data, and you can undo each import.
+
 ## See your month
 
 **Inicio** starts with the total of your accounts. If the balance of an account is missing, the page names it and the total does not include it.

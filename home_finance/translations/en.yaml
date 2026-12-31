@@ -1,0 +1,6 @@
+configuration:
+  intake_token:
+    name: Intake token
+    description: >-
+      A secret text of at least 20 characters. An automation needs it to send an extract to the
+      app. Leave it empty to turn this off.
