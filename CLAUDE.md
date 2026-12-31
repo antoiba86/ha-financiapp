@@ -88,7 +88,7 @@ tests/
 - A refund reduces spending in its category; it is not income. Categories have a kind (income or expense): money received in an expense category is a refund.
 - Interest, dividends and Trade Republic saveback are income.
 - Rules can mark a transaction as `transfer`. Matching pairs between my accounts are only suggested, never linked automatically.
-- Show cash withdrawn as its own figure on the dashboard, because it is a `transfer` and not spending.
+- Cash withdrawn (type `cash`) counts as spending on the day of the withdrawal. The dashboard shows it as its own row.
 
 ## Data model (starting point)
 
@@ -158,7 +158,7 @@ Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros,
 - Score by date distance and merchant similarity. Bank names often differ from the shop name, so remember confirmed pairs.
 - Link automatically only when there is one clear candidate. Otherwise ask me.
 - A matched ticket adds detail to the charge and never counts as extra spending.
-- A ticket paid in cash creates its own transaction in a "Efectivo" account. An ATM withdrawal is a transfer into that account.
+- The ATM withdrawal already counts as spending. A ticket paid in cash gives detail about that cash and never counts as extra spending.
 - Tickets with no charge yet stay pending and are checked again after each bank import.
 
 ## Phases

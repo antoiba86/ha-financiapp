@@ -220,16 +220,17 @@ def test_refunds_transfers_and_cash_in_the_totals(client, database):
     }
     assert "no cuentan como gastos" not in page
     add(database, "Ret. efectivo a debito", -6000)
+    assert "no cuentan como gastos" not in text(client.get("/transactions"))
     add(database, "Transferencia realizada | Traspaso entre cuentas", -7000)
     page = text(client.get("/transactions"))
     assert figures(page) == {
         "Movimientos": "7",
         "Ingresos": "1.003,00 €",
-        "Gastos": "-42,00 €",
-        "Efectivo sacado": "-60,00 €",
+        "Gastos": "-102,00 €",
+        "De ellos, efectivo sacado": "-60,00 €",
         "Traspasos": "-70,00 €",
     }
-    assert "Los traspasos y el efectivo sacado no cuentan como gastos ni ingresos." in page
+    assert "Los traspasos no cuentan como gastos ni ingresos." in page
     for category, count in (("1", 2), ("none", 2), ("cash", 1), ("transfer", 1), ("x", 7)):
         page = text(client.get(f"/transactions?category={category}"))
         assert figures(page)["Movimientos"] == str(count)

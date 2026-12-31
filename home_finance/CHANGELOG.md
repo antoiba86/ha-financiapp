@@ -8,6 +8,8 @@
   more. Select a budget to see its transactions.
 - **Balance without writing it.** If the extract has no balance, the app adds up your transactions
   from the first one. If an earlier extract is missing, it asks you for the balance.
+- **Cash counts as spending.** The cash that you withdraw is now in your spending, as **Efectivo
+  sacado**. This also changes the figures of the earlier months.
 
 ## 0.6.0
 

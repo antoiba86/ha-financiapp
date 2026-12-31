@@ -72,7 +72,7 @@ If the balance is different from the one in your bank, or if the app cannot calc
 3. To filter, open **Filtrar**, select an account, a period and a category, then select **Ver**.
 4. To save the list, select **Descargar en CSV**.
 
-The totals are for what you select. Transfers and withdrawn cash have their own figures, because they are not spending or income. A refund makes the spending smaller.
+The totals are for what you select. Transfers have their own figure, because they are not spending or income. Withdrawn cash counts as spending when you withdraw it. A refund makes the spending smaller.
 
 ## Categories and rules
 

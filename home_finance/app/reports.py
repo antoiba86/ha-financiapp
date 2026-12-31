@@ -6,7 +6,7 @@ from datetime import date
 
 from .dates import format_month
 from .periods import MonthRule, format_days, is_month, shift_month
-from .transactions import FROM, IS_SPENDING, Filters, Totals, add_up
+from .transactions import FROM, IS_SPENDING, SPECIAL_CATEGORIES, Filters, Totals, add_up
 
 
 @dataclass(frozen=True)
@@ -44,11 +44,14 @@ def make_bars(rows: list[tuple[str, str, int]]) -> list[Bar]:
 
 def spending_by_category(connection: sqlite3.Connection, filters: Filters) -> list[Bar]:
     rows = connection.execute(
-        "SELECT coalesce(category_id, 'none'), coalesce(categories.name, 'Sin categoría'), "
-        f"-sum(amount_cents) {FROM} AND {IS_SPENDING} GROUP BY category_id ORDER BY 3 DESC, 2",
+        "SELECT CASE type WHEN 'cash' THEN 'cash' ELSE coalesce(category_id, 'none') END, "
+        f"categories.name, -sum(amount_cents) {FROM} AND {IS_SPENDING} "
+        "GROUP BY 1 ORDER BY 3 DESC, 2",
         filters.values,
     )
-    return make_bars([(str(key), name, cents) for key, name, cents in rows])
+    return make_bars(
+        [(str(key), name or SPECIAL_CATEGORIES[key], cents) for key, name, cents in rows]
+    )
 
 
 def spending_by_month(

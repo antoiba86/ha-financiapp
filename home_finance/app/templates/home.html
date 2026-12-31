@@ -33,7 +33,6 @@
   <dl>
     <dt>Ingresos</dt><dd>{{ totals.income_cents|money }}</dd>
     <dt>Ingresos menos gastos</dt><dd>{{ (totals.income_cents + totals.spending_cents)|money }}</dd>
-    {% if totals.cash_cents %}<dt><a href="{{ url_for('transactions', month=period, category='cash') }}">Efectivo sacado</a></dt><dd>{{ (-totals.cash_cents)|money }}</dd>{% endif %}
   </dl>
   <details>
     <summary>Cambiar el periodo</summary>

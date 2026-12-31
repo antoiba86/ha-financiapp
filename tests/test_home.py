@@ -110,17 +110,17 @@ def test_the_month(client, database):
     add(database, "2031-03-07", -9000, "Transferencia realizada | Traspaso entre cuentas")
     page = home(client)
     assert heading(page) == "Marzo 2031"
-    assert hero(page) == "50,00 €"
+    assert hero(page) == "110,00 €"
     assert "<dt>Ingresos</dt><dd>2.000,00 €</dd>" in page
-    assert "<dt>Ingresos menos gastos</dt><dd>1.950,00 €</dd>" in page
-    assert "Efectivo sacado</a></dt><dd>60,00 €</dd>" in page
-    # The month has two bars: a refund makes the first one smaller.
+    assert "<dt>Ingresos menos gastos</dt><dd>1.890,00 €</dd>" in page
+    # Cash has its own bar, and a refund makes the bar of its category smaller.
     month = "/transactions?month=2031-03&amp;category="
     assert bars(page) == [
-        (f"{month}1", "Supermercado", "40,00 €", "100"),
-        (f"{month}none", "Sin categoría", "10,00 €", "25"),
+        (f"{month}cash", "Efectivo sacado", "60,00 €", "100"),
+        (f"{month}1", "Supermercado", "40,00 €", "67"),
+        (f"{month}none", "Sin categoría", "10,00 €", "17"),
     ]
-    assert "<small>80 % de los gastos</small>" in page
+    assert "<small>55 % de los gastos</small>" in page
     assert "Gastos por mes" not in page
     assert "1 movimiento sin categoría" in page
     assert "Ver todos (6)" in page
