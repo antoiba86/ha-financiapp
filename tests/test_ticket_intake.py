@@ -8,9 +8,8 @@ from test_home import database, home
 from test_import import text
 from test_tickets import FakeModel, answer, photo, reader, row
 
-from app.main import create_app
 from app.tickets import store
-from conftest import INGRESS_PATH
+from conftest import INGRESS_PATH, new_app
 
 __all__ = ["database", "reader"]  # fixtures
 
@@ -33,7 +32,7 @@ DATA = {
 
 @pytest.fixture
 def app(tmp_path):
-    return create_app(tmp_path, intake_token=TOKEN)
+    return new_app(tmp_path, intake_token=TOKEN)
 
 
 def send(client, body, token=TOKEN, address="172.30.32.1"):
@@ -265,7 +264,7 @@ def test_who_can_send_a_ticket(client, tmp_path):
     }
     for path in ("/tickets", "/tickets/1", "/tickets/1/file", URL):
         assert client.get(path, **options).status_code == 403
-    without = create_app(tmp_path / "other").test_client()
+    without = new_app(tmp_path / "other").test_client()
     assert send(without, DATA).status_code == 404
 
 
