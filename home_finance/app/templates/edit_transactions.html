@@ -11,7 +11,7 @@
   <label class="check" data-select-all hidden><input type="checkbox"><span>Marcar todos</span></label>
   <ul class="list">
     {% for row in rows %}
-    <li><label class="check"><input type="checkbox" name="id" value="{{ row.id }}"{% if row.id in ticked %} checked{% endif %}><span><strong>{{ row.merchant }}</strong><small>{{ row.booked_on|day }} · {{ target_name(row) }}</small>{% if several %}<small>{{ row.account }}</small>{% endif %}</span><span class="amount">{{ row.amount_cents|money }}</span></label></li>
+    <li><label class="check"><input type="checkbox" name="id" value="{{ row.id }}"{% if row.id in ticked %} checked{% endif %}><span><strong>{{ row.merchant }}</strong>{% if row.product %}<small>{{ row.product }}</small>{% endif %}<small>{{ row.booked_on|day }} · {{ target_name(row) }}</small>{% if several %}<small>{{ row.account }}</small>{% endif %}</span><span class="amount">{{ row.amount_cents|money }}</span></label></li>
     {% endfor %}
   </ul>
   {% if pages > 1 %}<p class="muted">Son los de la página {{ page }} de {{ pages }}.</p>{% endif %}

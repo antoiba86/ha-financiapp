@@ -80,7 +80,7 @@ for (const form of document.querySelectorAll("form[data-select]")) {
 // Apply a filter when the user selects it. The button also works without this file.
 for (const form of document.querySelectorAll("form[data-auto]")) {
   form.addEventListener("change", (event) => {
-    if (event.target.matches("select")) form.requestSubmit();
+    if (event.target.matches("select, [type=checkbox]")) form.requestSubmit();
   });
   // The Back button can show the old page with the new selection.
   window.addEventListener("pageshow", (event) => {

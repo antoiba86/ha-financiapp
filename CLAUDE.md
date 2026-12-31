@@ -131,6 +131,12 @@ Order: my rules, then what I chose before for that merchant, then the shop type 
 
 Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros, Transporte, Salud, Niños, Ropa, Hogar, Ocio, Suscripciones, Seguros, Impuestos, Inversiones, Ingresos, Otros.
 
+## Recurring charges
+
+- Found from the dates and amounts of each merchant, never stored. They do not change any total.
+- What I choose for a merchant (a frequency or never) wins over the dates.
+- A bill can change its amount. Another charge repeats only with almost the same amount.
+
 ## Interface
 
 - Design for the phone first, then widen for desktop. Most use is inside the HA phone app.

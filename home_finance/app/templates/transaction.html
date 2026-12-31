@@ -12,6 +12,7 @@
 <section class="card">
   <h2>{{ row.merchant }}</h2>
   <dl>
+    {% if row.product %}<dt>Producto</dt><dd>{{ row.product }}</dd>{% endif %}
     <dt>Importe</dt><dd><strong>{{ row.amount_cents|money }}</strong></dd>
     <dt>Fecha</dt><dd>{{ row.booked_on|day }}</dd>
     <dt>Cuenta</dt><dd>{{ row.account }}</dd>
@@ -19,6 +20,14 @@
   </dl>
   {% if row.category_source == 'rule' %}<p class="muted">Sale de tu regla «{{ row.pattern }}».</p>
   {% elif row.category_source %}<p class="muted">{{ reasons[row.category_source] }}</p>{% endif %}
+</section>
+<section class="card">
+  <h2>¿Qué compraste?</h2>
+  {% if product_error %}<p class="error" role="alert">{{ product_error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('save_product', transaction_id=row.id, **back) }}">
+    <label>Producto <input name="product" value="{{ product }}" maxlength="{{ max_product }}" autocomplete="off" placeholder="Pan, tomates"></label>
+    <button>Guardar el producto</button>
+  </form>
 </section>
 <section class="card">
   <h2>Cambiar el nombre</h2>
@@ -62,6 +71,22 @@
     <button>Guardar</button>
   </form>
 </section>
+{% if row.amount_cents < 0 and not unnamed_now and row.type == 'normal' %}
+<section class="card">
+  <h2>Se repite</h2>
+  <p class="muted">{% if charge %}{{ period_names[charge.months] }}. {% if charge.ended %}Ya no llega.{% else %}Próximo cargo: {{ charge.next_on|day }}.{% endif %}{% else %}No vemos que este cargo se repita.{% endif %}</p>
+  <form method="post" action="{{ url_for('change_repeats', transaction_id=row.id) }}">
+    <label>Cada cuánto cobra «{{ row.merchant }}»
+      <select name="repeats">
+        <option value="auto">Según las fechas</option>
+        {% for months, name in period_names.items() %}<option value="{{ months }}"{% if row.repeats == months %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        <option value="never"{% if row.repeats == 0 %} selected{% endif %}>No se repite</option>
+      </select>
+    </label>
+    <button>Guardar la frecuencia</button>
+  </form>
+</section>
+{% endif %}
 <section class="card">
   <h2>Texto del banco</h2>
   <ul class="list">{% for part in parts %}<li>{{ part }}</li>{% endfor %}</ul>

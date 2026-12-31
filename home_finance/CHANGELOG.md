@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0
+
+- **Recurring charges.** **Más → Recurrentes** shows your subscriptions, bills and yearly payments, with
+  what they cost per month and per year. If the app is wrong about a merchant, open a transaction and
+  change **Se repite**.
+- **Next charges and price rises.** You see the charges that the app expects in the next 60 days, and a
+  warning when a price goes up.
+- **What you bought.** Open a transaction and write its **Producto**. You see it below the shop, and you
+  can search for it.
+- **Only recurring.** **Movimientos** marks these charges and has a filter for them.
+
 ## 0.11.0
 
 - **Import from an automation.** Home Assistant can send an extract to the app when it arrives at a

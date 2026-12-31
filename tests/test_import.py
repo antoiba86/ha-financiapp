@@ -114,6 +114,8 @@ def test_a_transaction_keeps_what_the_bank_gave(client, account, database):
         "bank_merchant": "Tienda Falsa",
         "own_name": None,
         "name_rule_id": None,
+        "repeats": None,
+        "product": None,
     }
     # 5.25 of interest less 1.00 of tax is the money that arrived.
     assert (rows[2]["amount_cents"], rows[2]["tax_cents"]) == (425, -100)
@@ -222,8 +224,9 @@ def test_undo_removes_everything_from_the_import(client, account, database, tmp_
 
 def test_undo_keeps_a_file_that_another_import_uses(client, account, tmp_path):
     client.post("/accounts", data={"name": "Ahorro", "bank": "Banco"})
-    first = import_file(client, bbva_xlsx())
-    second = import_file(client, bbva_xlsx(), account=2)
+    data = bbva_xlsx()
+    first = import_file(client, data)
+    second = import_file(client, data, account=2)
     client.post(f"{first}/undo")
     assert len(list((tmp_path / "files").iterdir())) == 1
     client.post(f"{second}/undo")

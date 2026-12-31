@@ -148,17 +148,33 @@ If the balance is different from the one in your bank, or if the app cannot calc
 ## See your transactions
 
 1. Open **Movimientos**, or select an account in **Inicio** and then **Ver movimientos**.
-2. To search, write a shop, a text of the bank or an amount such as `45,30`, then select **Buscar**.
+2. To search, write a shop, a product, a text of the bank or an amount such as `45,30`, then select **Buscar**.
 3. To filter, select the dates, a category or an account. To see everything again, select **Quitar los filtros**.
 4. To save the list, select **Descargar en CSV**.
 
 The totals are for what you select. A transfer counts as spending when it goes out and as income when it comes in. Withdrawn cash counts as spending when you withdraw it. A refund makes the spending smaller.
+
+### Write what you bought
+
+The bank gives the shop and not the product. To add it, open the transaction, write it in **Producto** and select **Guardar el producto**. This is for that transaction only.
+
+**Movimientos** shows the product below the shop. The search and the CSV include it. To remove a product, save the field empty.
 
 ### Choose what counts
 
 Open a transaction and select **No contar** to leave it out of your spending and income. To count it again, open it and select **Contar como gasto** or **Contar como ingreso**. To do this for every transaction with the same name, change the category to **No cuenta** and leave **Usarla siempre** selected.
 
 Buying shares or funds counts as spending in **Inversiones**, and selling them counts as income.
+
+## See your recurring charges
+
+**Más → Recurrentes** shows the charges that repeat every 1, 2, 3, 6 or 12 months. The app needs 3 charges with the same frequency, or 2 for a bill that comes once or twice a year. The dates and amounts of the next charges are an estimate from the last ones.
+
+When a bill such as electricity changes each time, the page uses the average of the last year. When the price of a subscription goes up, you see a warning for 45 days.
+
+If a charge is missing or does not repeat, open one of its transactions and change **Se repite**. This is for all the transactions of that merchant. It does not change your totals.
+
+To see only these transactions, select **Solo recurrentes** in **Movimientos**.
 
 ## Categories and rules
 

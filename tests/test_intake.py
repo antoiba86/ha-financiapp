@@ -256,9 +256,11 @@ def test_a_file_that_cannot_be_read(client, accounts):
 
 
 def test_a_repeated_file_waits_once(client, accounts, database):
-    send(client, bbva_xlsx(), "uno.xlsx")
+    # An XLSX holds the time of its creation, so a second one can be a different file.
+    data = bbva_xlsx()
+    send(client, data, "uno.xlsx")
     send(client, UNKNOWN)
-    send(client, bbva_xlsx(), "dos.xlsx")
+    send(client, data, "dos.xlsx")
     names = [row[0] for row in database.execute("SELECT filename FROM import_drafts ORDER BY id")]
     assert names == ["extracto.csv", "dos.xlsx"]
 

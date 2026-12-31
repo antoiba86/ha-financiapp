@@ -1,5 +1,5 @@
 name: Home Finance
-version: "0.11.0"
+version: "0.12.0"
 slug: home_finance
 description: Personal finances from bank extracts, kept on your own Home Assistant
 arch:
