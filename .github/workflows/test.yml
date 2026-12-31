@@ -35,7 +35,7 @@ jobs:
   mutation-part:
     strategy:
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     name: mutation part ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: bash ci/test-mutation.sh --part ${{ matrix.part }}/4 results-${{ matrix.part }}.txt
+      - run: bash ci/test-mutation.sh --part ${{ matrix.part }}/8 results-${{ matrix.part }}.txt
       - uses: actions/upload-artifact@v7
         with:
           name: mutation-part-${{ matrix.part }}
@@ -67,7 +67,7 @@ jobs:
       - name: Add up the parts
         shell: bash
         run: |
-          cat parts/results-{1,2,3,4}.txt > results.txt
+          cat parts/results-{1..8}.txt > results.txt
           python3 ci/mutation/report.py results.txt | tee mutation.md
       - run: cat mutation.md >> "$GITHUB_STEP_SUMMARY"
         if: ${{ !cancelled() }}
