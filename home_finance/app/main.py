@@ -7,7 +7,7 @@ from pathlib import Path
 
 from flask import Flask, Response, abort, g, render_template, request
 
-from . import account_routes, category_routes, db, import_routes
+from . import account_routes, budget_routes, category_routes, db, import_routes
 from .categorise import classify_new
 from .dates import format_date, format_month
 from .import_reader import ImportReader
@@ -99,6 +99,7 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
         app.register_error_handler(code, error_page)
 
     account_routes.register(app, get_db)
+    budget_routes.register(app, get_db)
     category_routes.register(app, get_db)
     reader = ImportReader(database)
     app.extensions["import_reader"] = reader

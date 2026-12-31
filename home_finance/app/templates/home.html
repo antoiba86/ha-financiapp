@@ -1,6 +1,6 @@
 {% set section = 'home' %}
 {% extends 'base.html' %}
-{% from 'rows.html' import bar, plural %}
+{% from 'rows.html' import bar, budget_bar, budget_left, plural %}
 {% from 'targets.html' import period_options, transaction_link %}
 {% block content %}
 <h1>Inicio</h1>
@@ -55,6 +55,16 @@
 </section>
 {% endif %}
 
+{% if budgets %}
+<section class="card">
+  <h2>Presupuestos</h2>
+  {% if budget_total %}<p><strong>{{ budget_left(budget_total) }}</strong></p>{% endif %}
+  {% if days_left %}<p class="muted">{{ 'Queda' if days_left == 1 else 'Quedan' }} {{ plural(days_left, 'día', 'días') }} de este mes, con hoy</p>{% endif %}
+  <ul class="bars">{% for budget in budgets %}{{ budget_bar(budget, url_for('transactions', month=period, category=budget.key)) }}{% endfor %}</ul>
+  <a class="more" href="{{ url_for('budgets') }}">Cambiar los presupuestos</a>
+</section>
+{% endif %}
+
 {% if by_month|length > 1 %}
 <section class="card">
   <h2>Gastos por mes</h2>
@@ -67,6 +77,7 @@
   {% if by_category %}
   <ul class="bars">{% for item in by_category %}{{ bar(item, item.name, url_for('transactions', month=period, category=item.key), true) }}{% endfor %}</ul>
   {% else %}<p class="muted">No hay gastos en este periodo.</p>{% endif %}
+  {% if not budgets %}<a class="more" href="{{ url_for('budgets') }}">Poner presupuestos</a>{% endif %}
 </section>
 
 {% if rows %}

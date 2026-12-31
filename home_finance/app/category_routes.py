@@ -4,6 +4,7 @@ import math
 import sqlite3
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 from typing import Any
 
 from flask import Flask, abort, redirect, render_template, request, url_for
@@ -11,6 +12,7 @@ from werkzeug.wrappers import Response
 
 from . import categorise, dates, imports
 from .balances import read_balance
+from .budgets import add_budgets, list_budgets
 from .categorise import NORMAL, Target
 from .importers.columns import normalise
 from .merchants import CASH, TRANSFER
@@ -105,6 +107,11 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
         single = period in reachable
         totals = add_up(connection, filters)
         by_month = [] if single else spending_by_month(connection, filters, rule)
+        by_category = spending_by_category(connection, filters)
+        # A budget is for one month.
+        spent = {bar.key: bar.cents for bar in by_category}
+        budgets = list_budgets(connection, spent) if single else []
+        days_left = (date.fromisoformat(last) - today).days + 1 if period == this_month else None
         return render_template(
             "home.html",
             accounts=accounts,
@@ -118,8 +125,11 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
             newer=shift_month(period, 1) if single and period < newest else None,
             totals=totals,
             comparison=compare(connection, period, totals, rule, today),
-            by_category=spending_by_category(connection, filters),
+            by_category=by_category,
             by_month=by_month,
+            budgets=budgets,
+            budget_total=add_budgets(budgets),
+            days_left=days_left,
             rows=list_page(connection, filters, 1)[:RECENT],
             suggested=len(categorise.suggest_transfers(connection)),
             uncategorised=add_up(connection, replace(filters, category="none")).count,

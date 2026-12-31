@@ -45,6 +45,18 @@ In the current month, the app compares the days until your last imported transac
 
 With day 27, February goes from 27 January to 26 February. This changes every month in the app. To go back, select day 1.
 
+## Set a budget
+
+1. Go to **Más → Presupuestos**.
+2. Write how much you want to spend each month in a category. Leave a category empty if you do not want a budget for it.
+3. Select **Guardar**.
+
+Below each category, the page shows your average of the last 3 complete months. It is too low if an extract of those months is missing.
+
+**Inicio** shows the most used budget first. The total is only for the categories with a budget. Because a refund makes the spending smaller, it also gives money back to the budget.
+
+The budget is the same for every month. If you change it, the earlier months use the new amount too.
+
 ## See your balances
 
 **Inicio** shows the balance of each account. Select an account to see its chart and the balance at the end of each month. Touch the chart to see the balance of a day.

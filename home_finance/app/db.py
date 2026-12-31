@@ -150,6 +150,10 @@ MIGRATIONS = [
     ALTER TABLE accounts ADD COLUMN known_balance_cents INTEGER;
     ALTER TABLE accounts ADD COLUMN known_balance_on TEXT;
     """,
+    """
+    ALTER TABLE categories ADD COLUMN monthly_budget_cents INTEGER
+        CHECK (monthly_budget_cents > 0);
+    """,
 ]
 
 

@@ -2,7 +2,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.money import AmountError, format_amount, parse_amount, possible_marks
+from app.money import AmountError, format_amount, parse_amount, parse_typed_amount, possible_marks
 
 CENTS = st.integers(min_value=-(10**11), max_value=10**11)
 
@@ -70,6 +70,13 @@ def test_rejects_what_is_not_an_amount(value, message):
 )
 def test_finds_the_decimal_mark(values, marks):
     assert possible_marks(values) == marks
+
+
+@pytest.mark.parametrize(
+    ("typed", "cents"), [("1.234", 123400), ("12.5", 1250), ("12,5", 1250), ("1,234.56", 123456)]
+)
+def test_typed_amounts_use_any_mark(typed, cents):
+    assert parse_typed_amount(typed) == cents
 
 
 def test_formats_amounts():

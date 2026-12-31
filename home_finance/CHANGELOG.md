@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- **Monthly budgets.** In **Más → Presupuestos**, write how much you want to spend in each category.
+  The page shows your average of the last months to help you.
+- **What is left.** **Inicio** shows how much is left in each budget, and warns you when you spend
+  more. Select a budget to see its transactions.
+
 ## 0.6.0
 
 - **Account balances.** **Inicio** shows the balance of each account and the total. Select an account

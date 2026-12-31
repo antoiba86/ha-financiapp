@@ -9,7 +9,7 @@ from werkzeug.wrappers import Response
 
 from . import dates
 from .balances import CHART_HEIGHT, CHART_WIDTH, make_chart, month_ends, read_balance
-from .money import AmountError, format_amount, parse_amount, possible_marks
+from .money import AmountError, format_amount, parse_typed_amount
 from .periods import MAX_START_DAY
 from .settings import month_rule, save_month_start
 
@@ -92,10 +92,8 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
     @app.post("/accounts/<int:account_id>/balance")
     def save_balance(account_id: int) -> Page:
         """Save the balance that the user sees in the bank at the end of a day."""
-        text = request.form.get("balance", "")
         try:
-            # With "1.234", both marks are possible. The first one is the Spanish one.
-            cents = parse_amount(text, next(iter(possible_marks([text])), ","))
+            cents = parse_typed_amount(request.form.get("balance", ""))
         except AmountError:
             return account_page(account_id, "Escribe el saldo, por ejemplo 1.234,56."), 422
         if abs(cents) > MAX_BALANCE_CENTS:

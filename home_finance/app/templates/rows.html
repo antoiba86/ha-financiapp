@@ -11,6 +11,17 @@
 {%- if batch.skipped %}, {{ plural(batch.skipped, 'repetido', 'repetidos') }}{% endif %}
 {%- if batch.error_count %}, {{ batch.error_count }} con error{% endif %}
 {%- endmacro %}
+{% macro budget_left(budget) -%}
+{% if budget.left_cents < 0 %}<span class="over">⚠ {{ budget.left_cents|abs|money }} más</span> que el presupuesto de {{ budget.cents|money }}
+{%- else %}Quedan {{ budget.left_cents|money }} de {{ budget.cents|money }}{% endif %}
+{%- endmacro %}
+{% macro budget_bar(budget, link) -%}
+<li><a href="{{ link }}">
+  <span class="bar-text"><span>{{ budget.name }}</span><span class="amount">{{ budget.spent_cents|money }}</span></span>
+  <svg aria-hidden="true"><rect width="100%" height="100%" rx="4" class="track"/><rect width="{{ [budget.used, 100]|min }}%" height="100%" rx="4"{% if budget.left_cents < 0 %} class="over"{% endif %}/></svg>
+  <small>{{ budget_left(budget) }}</small>
+</a></li>
+{%- endmacro %}
 {% macro bar(item, name, link, share=false) -%}
 <li><a href="{{ link }}">
   <span class="bar-text"><span>{{ name }}</span><span class="amount">{{ item.cents|money }}</span></span>

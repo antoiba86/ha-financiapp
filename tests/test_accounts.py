@@ -372,3 +372,11 @@ def test_change_several_on_the_second_page(client, database, monkeypatch):
     page = text(client.get("/transactions/edit?page=2"))
     assert re.findall(r'name="id" value="(\d+)"', page) == ["3"]
     assert "Son los de la página 2 de 2." in page
+
+
+def test_change_several_names_the_account_when_the_list_has_more_than_one(client, database):
+    add(database, "2031-03-02", -500)
+    assert "<small>Común</small>" in text(client.get("/transactions/edit"))
+    assert "<small>Común</small>" not in text(client.get("/transactions/edit?account=1"))
+    database.execute("DELETE FROM accounts WHERE id = 2")
+    assert "<small>Común</small>" not in text(client.get("/transactions/edit"))

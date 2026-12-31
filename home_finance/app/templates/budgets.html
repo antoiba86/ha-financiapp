@@ -1,0 +1,21 @@
+{% set section = 'more' %}
+{% extends 'base.html' %}
+{% block title %}Presupuestos · Finanzas{% endblock %}
+{% block content %}
+<h1>Presupuestos</h1>
+<section class="card">
+  <p>Escribe cuánto quieres gastar al mes en cada categoría. Deja vacías las que no quieras controlar.</p>
+  {% if averages %}<p class="muted">Tu media es de {% if averages.first_month != averages.last_month %}{{ averages.first_month|period|lower }} a {% endif %}{{ averages.last_month|period|lower }}.</p>{% endif %}
+  {% if wrong %}<p class="error" role="alert">Escribe un importe mayor que cero, por ejemplo 1.234,56: {{ wrong|join(', ') }}.</p>{% endif %}
+  <form method="post" action="{{ url_for('change_budgets') }}">
+    {% for category in categories %}
+    <label>{{ category.name }}
+      <input name="budget-{{ category.id }}" value="{{ values[category.id] }}" inputmode="decimal" maxlength="20" autocomplete="off"{% if wrong and category.name in wrong %} aria-invalid="true"{% endif %}>
+      {% if averages and averages.cents[category.id|string] %}<small>Tu media: {{ averages.cents[category.id|string]|money }}</small>{% endif %}
+    </label>
+    {% endfor %}
+    {% if total %}<dl class="total"><dt>Total guardado</dt><dd><strong>{{ total|money }}</strong></dd></dl>{% endif %}
+    <div class="actions"><button>Guardar</button></div>
+  </form>
+</section>
+{% endblock %}
