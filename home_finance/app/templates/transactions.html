@@ -1,79 +1,82 @@
 {% set section = 'transactions' %}
+{% set wide = true %}
 {% extends 'base.html' %}
 {% from 'rows.html' import plural %}
-{% from 'targets.html' import period_options, transaction_link %}
+{% from 'targets.html' import period_options, target_name %}
 {% block title %}Movimientos · Finanzas{% endblock %}
 {% macro page_link(number, text) %}<a class="more" href="{{ url_for('transactions', page=number, **filters.arguments) }}">{{ text }}</a>{% endmacro %}
 {% block content %}
 <h1>Movimientos</h1>
 {% if months %}
-<form class="card" method="get" action="{{ url_for('transactions') }}">
-<div class="search">
-<label>Buscar <input type="search" name="q" value="{{ filters.text or '' }}" maxlength="60" placeholder="Comercio o importe" enterkeyhint="search"></label>
-<button>Buscar</button>
-</div>
-<details>
-<summary><span>Filtrar<small>{{ shown|join(' · ') }}</small></span></summary>
-<div class="filters">
-  <label>Cuenta
-    <select name="account">
-      <option value="">Todas las cuentas</option>
-      {% for account in accounts %}<option value="{{ account.id }}" {% if account.id|string == filters.account %}selected{% endif %}>{{ account.name }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Periodo
+<form class="filters" method="get" action="{{ url_for('transactions') }}" autocomplete="off" data-auto>
+  <div class="search">
+    <label>Buscar <input type="search" name="q" value="{{ filters.text or '' }}" maxlength="60" placeholder="Comercio o importe" enterkeyhint="search"></label>
+    <button>Buscar</button>
+  </div>
+  <label>Fechas
     <select name="month">
-      <option value="">Todas las fechas</option>
+      <option value="">Todas</option>
       {{ period_options(months, years, filters.month) }}
     </select>
   </label>
   <label>Categoría
     <select name="category">
-      <option value="">Todas las categorías</option>
+      <option value="">Todas</option>
       {% for category in categories %}<option value="{{ category.id }}" {% if category.id|string == filters.category %}selected{% endif %}>{{ category.name }}</option>{% endfor %}
       {% for value, label in special.items() %}<option value="{{ value }}" {% if value == filters.category %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </label>
-</div>
-<button>Ver</button>
-</details>
+  <label>Cuenta
+    <select name="account">
+      <option value="">Todas</option>
+      {% for account in accounts %}<option value="{{ account.id }}" {% if account.id|string == filters.account %}selected{% endif %}>{{ account.name }}</option>{% endfor %}
+    </select>
+  </label>
 </form>
 {% if changed > 0 %}<p class="success" role="status">{{ plural(changed, 'movimiento cambiado', 'movimientos cambiados') }}</p>{% endif %}
-{% if suggested %}
+{% if suggested and not filters.arguments %}
 <a class="card notice" href="{{ url_for('transfers') }}">{{ plural(suggested, 'posible traspaso', 'posibles traspasos') }} entre tus cuentas. Revisar</a>
 {% endif %}
-<section class="card">
-  <dl>
-    <dt>Movimientos</dt><dd>{{ totals.count }}</dd>
-    <dt>Ingresos</dt><dd>{{ totals.income_cents|money }}</dd>
-    <dt>Gastos</dt><dd>{{ totals.spending_cents|money }}</dd>
-    {% if totals.cash_cents %}<dt>De ellos, efectivo sacado</dt><dd>{{ totals.cash_cents|money }}</dd>{% endif %}
-    {% if totals.transfer_count %}<dt>No cuentan</dt><dd>{{ totals.transfer_cents|money }}</dd>{% endif %}
-  </dl>
-  {% if totals.transfer_count %}<p class="muted">Para contar un movimiento o no, ábrelo.</p>{% endif %}
-</section>
-<section class="card">
-  {% if rows %}
-  <ul class="list links">
-    {% for row in rows %}
-    {{ transaction_link(row, dict(filters.arguments, page=page if page > 1 else none), several) }}
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p>No hay movimientos con estos filtros.</p>
-  {% endif %}
-  {% if pages > 1 %}
-  <nav class="pages" aria-label="Páginas">
-    {% if page > 1 %}{{ page_link(page - 1, 'Más recientes') }}{% endif %}
-    <span class="muted">Página {{ page }} de {{ pages }}</span>
-    {% if page < pages %}{{ page_link(page + 1, 'Más antiguos') }}{% endif %}
-  </nav>
-  {% endif %}
-  {% if rows %}<div class="actions"><a class="more" href="{{ url_for('edit_transactions', page=page if page > 1 else none, **filters.arguments) }}">Cambiar varios</a><a class="more" href="{{ url_for('export_transactions', **filters.arguments) }}" download>Descargar en CSV</a></div>{% endif %}
-</section>
+{% if rows %}
+<dl class="sum">
+  <div><dt>Movimientos</dt><dd>{{ totals.count }}</dd></div>
+  <div><dt>Gastos</dt><dd>{{ (-totals.spending_cents)|money }}</dd></div>
+  {% if totals.cash_cents %}<div><dt>De ellos, efectivo sacado</dt><dd>{{ (-totals.cash_cents)|money }}</dd></div>{% endif %}
+  <div><dt>Ingresos</dt><dd>{{ totals.income_cents|money }}</dd></div>
+  {% if totals.transfer_count %}<div><dt>No cuentan</dt><dd>{{ totals.transfer_cents|money }}</dd></div>{% endif %}
+</dl>
+{% if totals.transfer_count %}<p class="muted">Para contar un movimiento o no, ábrelo.</p>{% endif %}
+{% if filters.arguments %}<a class="more" href="{{ url_for('transactions') }}">Quitar los filtros</a>{% endif %}
+<div class="card sheet">
+  <table>
+    <thead><tr><th class="date">Fecha</th><th class="shop">Comercio</th><th class="tags">Categoría</th>{% if several %}<th class="from">Cuenta</th>{% endif %}<th class="amount">Importe</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr><td class="date">{{ row.booked_on|day }}</td><td class="shop"><a href="{{ url_for('transaction_detail', transaction_id=row.id, page=page if page > 1 else none, **filters.arguments) }}">{{ row.merchant }}</a></td><td class="tags"><span class="tag{% if row.type == 'normal' and not row.category %} none{% endif %}">{{ target_name(row) }}</span></td>{% if several %}<td class="from">{{ row.account }}</td>{% endif %}<td class="amount{% if row.amount_cents > 0 and row.type != 'transfer' %} in{% endif %}">{{ '+' if row.amount_cents > 0 }}{{ row.amount_cents|money }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pages > 1 %}
+<nav class="pages" aria-label="Páginas">
+  {% if page > 1 %}{{ page_link(page - 1, 'Más recientes') }}{% endif %}
+  <span class="muted">Página {{ page }} de {{ pages }}</span>
+  {% if page < pages %}{{ page_link(page + 1, 'Más antiguos') }}{% endif %}
+</nav>
+{% endif %}
+<div class="actions"><a class="more" href="{{ url_for('edit_transactions', page=page if page > 1 else none, **filters.arguments) }}">Cambiar varios</a><a class="more" href="{{ url_for('export_transactions', **filters.arguments) }}" download>Descargar en CSV</a></div>
 {% else %}
-<section class="card">
-  <p>Todavía no hay movimientos.</p>
+<section class="card empty">
+  <h2>Ningún movimiento coincide</h2>
+  <p>Has elegido: {{ chosen|join(' · ') }}.</p>
+  {% if filters.month and filters.arguments|length > 1 %}<a class="more" href="{{ url_for('transactions', **dict(filters.arguments, month=none)) }}">Buscar en todas las fechas</a>{% endif %}
+  <a class="button" href="{{ url_for('transactions') }}">Quitar los filtros</a>
+</section>
+{% endif %}
+{% else %}
+<section class="card empty">
+  <h2>Todavía no hay movimientos</h2>
+  <p>Descarga un extracto de la web de tu banco e impórtalo. Aquí verás cada gasto y cada ingreso.</p>
   <a class="button" href="{{ url_for('import_file') }}">Importar un extracto</a>
 </section>
 {% endif %}

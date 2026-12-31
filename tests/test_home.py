@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 from test_import import text
+from test_transactions import names
 
 from app import categorise, dates, db
 from app.categorise import Target, classify_new
@@ -416,8 +417,7 @@ def test_what_to_review(client, database):
 
 
 def found(client, query):
-    page = text(client.get(f"/transactions?{query}"))
-    return re.findall(r"<li><a [^>]*><span><strong>(.*?)</strong>", page)
+    return names(text(client.get(f"/transactions?{query}")))
 
 
 def test_the_search(client, database):

@@ -216,20 +216,20 @@ def test_refunds_transfers_and_cash_in_the_totals(client, database):
     assert figures(page) == {
         "Movimientos": "5",
         "Ingresos": "1.003,00 €",
-        "Gastos": "-42,00 €",
+        "Gastos": "42,00 €",
     }
     assert "Para contar un movimiento o no" not in page
     add(database, "Ret. efectivo a debito", -6000)
     assert "Para contar un movimiento o no" not in text(client.get("/transactions"))
     moved = add(database, "Transferencia realizada | Traspaso entre cuentas", -7000)
-    assert figures(text(client.get("/transactions")))["Gastos"] == "-172,00 €"
+    assert figures(text(client.get("/transactions")))["Gastos"] == "172,00 €"
     choose(client, moved, "transfer")
     page = text(client.get("/transactions"))
     assert figures(page) == {
         "Movimientos": "7",
         "Ingresos": "1.003,00 €",
-        "Gastos": "-102,00 €",
-        "De ellos, efectivo sacado": "-60,00 €",
+        "Gastos": "102,00 €",
+        "De ellos, efectivo sacado": "60,00 €",
         "No cuentan": "-70,00 €",
     }
     assert "Para contar un movimiento o no, ábrelo." in page

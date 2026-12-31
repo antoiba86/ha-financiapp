@@ -317,7 +317,7 @@ def test_the_month_start_changes_every_page(client, database):
     assert "25,00 € más que" not in page
     assert hero(home(client, "2031-02")) == "1,00 €"
     page = text(client.get("/transactions?month=2031-03"))
-    assert re.findall(r"<small>(\d\d/\d\d/\d{4}) ·", page) == ["02/03/2031", "27/02/2031"]
+    assert re.findall(r'<td class="date">(.*?)</td>', page) == ["02/03/2031", "27/02/2031"]
     page = home(client, "3m")
     assert figure(page, "Media de gastos al mes") == "13,00 €"
     client.post("/settings", data={"month_start": "1"})

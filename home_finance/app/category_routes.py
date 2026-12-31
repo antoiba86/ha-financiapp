@@ -195,16 +195,15 @@ def transactions() -> str:
     page, pages = current_page(totals.count)
     categories = categorise.list_categories(connection)
     names = {str(row["id"]): row["name"] for row in categories} | SPECIAL_CATEGORIES
-    shown = [
-        {str(row["id"]): row["name"] for row in accounts}.get(
-            filters.account or "", "Todas las cuentas"
-        ),
-        format_period(filters.month) if filters.month else "Todas las fechas",
-        names.get(filters.category or "", "Todas las categorías"),
+    chosen = [
+        f"«{filters.text}»" if filters.text else None,
+        format_period(filters.month) if filters.month else None,
+        names.get(filters.category or ""),
+        {str(row["id"]): row["name"] for row in accounts}.get(filters.account or ""),
     ]
     return render_template(
         "transactions.html",
-        shown=shown,
+        chosen=[name for name in chosen if name],
         accounts=accounts,
         months=months,
         years=list_years(months),

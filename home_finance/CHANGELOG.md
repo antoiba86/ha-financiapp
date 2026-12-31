@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- **A table of transactions.** On a computer, **Movimientos** is a table with the date, merchant,
+  category, account and amount. On a phone it is a list, and money that comes in is green with a plus sign.
+- **Filters always visible.** The dates, category and account are above the list. The list changes
+  when you select one.
+- **Help when nothing matches.** The page names the filters that you use. It can remove them or
+  search in all the dates.
+
 ## 0.8.0
 
 - **Dark design.** The app is always dark, with thin borders and one colour for each meaning: green
