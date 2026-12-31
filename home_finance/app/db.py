@@ -213,6 +213,13 @@ MIGRATIONS = [
     UPDATE sqlite_sequence SET name = 'import_drafts' WHERE name = 'old_drafts';
     DROP TABLE old_drafts;
     """,
+    """
+    -- How often the merchant charges, in months, when the user says it. 0 means never.
+    ALTER TABLE transactions ADD COLUMN repeats INTEGER
+        CHECK (repeats IN (0, 1, 2, 3, 6, 12));
+    -- What the user bought, because the bank only names the shop.
+    ALTER TABLE transactions ADD COLUMN product TEXT;
+    """,
 ]
 
 

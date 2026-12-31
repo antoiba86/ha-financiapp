@@ -17,6 +17,7 @@ from .context import get_db
 from .importers.columns import normalise
 from .merchants import CASH, TRANSFER, UNNAMED
 from .periods import LAST_MONTHS, format_period, join_months, shift_month, split_months
+from .recurring import find_recurring, list_rises, list_upcoming, recurring_ids
 from .reports import (
     SPARK_HEIGHT,
     SPARK_WIDTH,
@@ -43,8 +44,10 @@ from .transactions import (
 
 MAX_NAME_LENGTH = 40
 MAX_MERCHANT_LENGTH = 100
+MAX_PRODUCT_LENGTH = 200
 MIN_RULE_LENGTH = 3
 RECENT = 5
+NEXT_CHARGES = 3
 KINDS = {"expense": "Gastos", "income": "Ingresos"}
 TYPES = {TRANSFER: "No cuenta", CASH: "Efectivo sacado"}
 
@@ -65,6 +68,7 @@ def register(app: Flask) -> None:
     app.get("/transactions/<int:transaction_id>")(transaction_detail)
     app.post("/transactions/<int:transaction_id>")(categorise_transaction)
     app.post("/transactions/<int:transaction_id>/name")(rename_transaction)
+    app.post("/transactions/<int:transaction_id>/product")(save_product)
     app.get("/categories")(categories)
     app.post("/categories")(create_category)
     app.post("/categories/<int:category_id>")(update_category)
@@ -82,7 +86,7 @@ def account_names() -> list[sqlite3.Row]:
 
 def current_filters() -> Filters:
     connection = get_db()
-    return read_filters(
+    filters = read_filters(
         request.args,
         {account["id"] for account in account_names()},
         list_months(connection, month_rule(connection)),
@@ -90,6 +94,13 @@ def current_filters() -> Filters:
         month_rule(connection),
         dates.today(),
     )
+    if request.args.get("recurring") != "1":
+        return filters
+    return replace(filters, recurring=frozenset(all_recurring_ids()))
+
+
+def all_recurring_ids() -> set[int]:
+    return recurring_ids(find_recurring(get_db(), dates.today()))
 
 
 def current_page(count: int) -> tuple[int, int]:
@@ -171,6 +182,7 @@ def home() -> str | Response:
         ends = shift_month(period, 1 - TREND_MONTHS), period
     else:
         ends = rule.month_of(date.fromisoformat(first)), rule.month_of(date.fromisoformat(last))
+    charges = find_recurring(connection, today)
     days_left = (date.fromisoformat(last) - today).days + 1 if period == this_month else None
     return render_template(
         "home.html",
@@ -197,6 +209,8 @@ def home() -> str | Response:
         suggested=len(categorise.suggest_transfers(connection)),
         uncategorised=add_up(connection, replace(filters, category="none")).count,
         drafts=len(imports.list_drafts(connection)),
+        upcoming=list_upcoming(charges, today)[:NEXT_CHARGES] if period == this_month else [],
+        rises=list_rises(charges, today),
     )
 
 
@@ -214,6 +228,7 @@ def transactions() -> str:
         format_period(filters.month) if filters.month else None,
         names.get(filters.category or ""),
         {str(row["id"]): row["name"] for row in accounts}.get(filters.account or ""),
+        None if filters.recurring is None else "Solo recurrentes",
     ]
     return render_template(
         "transactions.html",
@@ -226,6 +241,7 @@ def transactions() -> str:
         filters=filters,
         totals=totals,
         rows=list_page(connection, filters, page),
+        repeated=all_recurring_ids() if filters.recurring is None else filters.recurring,
         page=page,
         pages=pages,
         several=filters.account is None and len(accounts) > 1,
@@ -284,7 +300,10 @@ def export_transactions() -> Response:
 
 
 def transaction_page(
-    transaction_id: int, error: str | None = None, name_error: str | None = None
+    transaction_id: int,
+    error: str | None = None,
+    name_error: str | None = None,
+    product_error: str | None = None,
 ) -> str:
     row = find_transaction(get_db(), transaction_id)
     if row is None:
@@ -298,9 +317,21 @@ def transaction_page(
         back=_back_arguments(current_filters()),
         name=request.form.get("name", row["merchant"]),
         unnamed=row["bank_merchant"] in UNNAMED,
+        unnamed_now=row["merchant"] in UNNAMED,
+        charge=next(
+            (
+                charge
+                for charge in find_recurring(get_db(), dates.today())
+                if transaction_id in charge.ids
+            ),
+            None,
+        ),
         max_length=MAX_MERCHANT_LENGTH,
         error=error,
         name_error=name_error,
+        product=request.form.get("product", row["product"] or ""),
+        max_product=MAX_PRODUCT_LENGTH,
+        product_error=product_error,
     )
 
 
@@ -325,6 +356,21 @@ def rename_transaction(transaction_id: int) -> Page:
     if name is None:
         return transaction_page(transaction_id, name_error=error or "Escribe un nombre."), 422
     categorise.rename(get_db(), transaction_id, name, "all" in request.form)
+    back = _back_arguments(current_filters())
+    return redirect(url_for("transaction_detail", transaction_id=transaction_id, **back), 303)
+
+
+def save_product(transaction_id: int) -> Page:
+    """Save what the user bought. An empty text removes it."""
+    product = " ".join(request.form.get("product", "").split())
+    if len(product) > MAX_PRODUCT_LENGTH:
+        error = f"Usa como máximo {MAX_PRODUCT_LENGTH} caracteres."
+        return transaction_page(transaction_id, product_error=error), 422
+    changed = get_db().execute(
+        "UPDATE transactions SET product = ? WHERE id = ?", (product or None, transaction_id)
+    )
+    if not changed.rowcount:
+        abort(404)
     back = _back_arguments(current_filters())
     return redirect(url_for("transaction_detail", transaction_id=transaction_id, **back), 303)
 

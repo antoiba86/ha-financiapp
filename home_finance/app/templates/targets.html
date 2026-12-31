@@ -22,5 +22,5 @@
 </optgroup>
 {% endmacro %}
 {% macro transaction_link(row, arguments, with_account) %}
-<li><a href="{{ url_for('transaction_detail', transaction_id=row.id, **arguments) }}"><span><strong>{{ row.merchant }}</strong><small>{{ row.booked_on|day }} · {{ target_name(row) }}</small>{% if with_account %}<small>{{ row.account }}</small>{% endif %}</span><span class="amount">{{ row.amount_cents|money }}</span></a></li>
+<li><a href="{{ url_for('transaction_detail', transaction_id=row.id, **arguments) }}"><span><strong>{{ row.merchant }}</strong>{% if row.product %}<small>{{ row.product }}</small>{% endif %}<small>{{ row.booked_on|day }} · {{ target_name(row) }}</small>{% if with_account %}<small>{{ row.account }}</small>{% endif %}</span><span class="amount">{{ row.amount_cents|money }}</span></a></li>
 {% endmacro %}

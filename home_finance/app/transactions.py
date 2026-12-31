@@ -2,6 +2,7 @@
 
 import csv
 import io
+import json
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -23,7 +24,7 @@ SPECIAL_CATEGORIES = {
 
 CSV_COLUMNS = (
     "Fecha", "Fecha valor", "Cuenta", "Comercio", "Tipo", "Categoría", "Importe", "Saldo",
-    "Texto del banco",
+    "Texto del banco", "Producto",
 )  # fmt: skip
 CSV_TYPES = {"normal": "Normal", "transfer": "Traspaso", "cash": "Efectivo"}
 
@@ -38,6 +39,8 @@ class Filters:
     text: str | None = None
     first: str | None = None
     last: str | None = None
+    # The ids of the recurring charges, when the user wants to see only these.
+    recurring: frozenset[int] | None = None
 
     @property
     def values(self) -> dict[str, object]:
@@ -49,6 +52,7 @@ class Filters:
             "category": self.category,
             "words": self.text and normalise(self.text),
             "cents": self.text and _read_cents(self.text),
+            "ids": None if self.recurring is None else json.dumps(sorted(self.recurring)),
         }
 
     @property
@@ -59,6 +63,7 @@ class Filters:
             "account": self.account,
             "month": self.month,
             "category": self.category,
+            "recurring": None if self.recurring is None else "1",
         }
         return {name: value for name, value in chosen.items() if value is not None}
 
@@ -81,8 +86,9 @@ FROM = (
     "AND CASE :category WHEN 'none' THEN type = 'normal' AND category_id IS NULL "
     "WHEN 'transfer' THEN type = 'transfer' WHEN 'cash' THEN type = 'cash' "
     "ELSE :category IS NULL OR category_id = CAST(:category AS INTEGER) END "
+    "AND (:ids IS NULL OR transactions.id IN (SELECT value FROM json_each(:ids))) "
     "AND (:words IS NULL OR abs(amount_cents) = :cents "
-    "OR instr(normalise(merchant || ' ' || raw_description), :words)) "
+    "OR instr(normalise(concat_ws(' ', merchant, raw_description, product)), :words)) "
 )
 # Money received in an expense category is a refund, so it makes the spending smaller. Without a
 # category, only the sign can decide.
@@ -155,7 +161,7 @@ def add_up(connection: sqlite3.Connection, filters: Filters) -> Totals:
 
 def list_page(connection: sqlite3.Connection, filters: Filters, page: int) -> list[sqlite3.Row]:
     return connection.execute(
-        "SELECT transactions.id, booked_on, amount_cents, merchant, type, "
+        "SELECT transactions.id, booked_on, amount_cents, merchant, product, type, "
         f"categories.name AS category, accounts.name AS account {FROM}"
         "ORDER BY booked_on DESC, transactions.id LIMIT :limit OFFSET :offset",
         filters.values | {"limit": PAGE_SIZE, "offset": (page - 1) * PAGE_SIZE},
@@ -169,7 +175,7 @@ def export_csv(connection: sqlite3.Connection, filters: Filters) -> str:
     writer.writerow(CSV_COLUMNS)
     rows = connection.execute(
         "SELECT booked_on, value_on, accounts.name AS account, merchant, type, "
-        "categories.name AS category, amount_cents, balance_cents, raw_description "
+        "categories.name AS category, amount_cents, balance_cents, raw_description, product "
         f"{FROM} ORDER BY booked_on DESC, transactions.id",
         filters.values,
     )
@@ -185,6 +191,7 @@ def export_csv(connection: sqlite3.Connection, filters: Filters) -> str:
                 _csv_amount(row["amount_cents"]),
                 _csv_amount(row["balance_cents"]),
                 _csv_text(row["raw_description"]),
+                _csv_text(row["product"] or ""),
             ]
         )
     return output.getvalue()

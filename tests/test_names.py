@@ -291,3 +291,47 @@ def test_version_8_keeps_the_names_and_the_rules(tmp_path):
     assert state(connection, 1) == ("normal", 1, "rule")
     assert rules(connection)[1] == ("merchant", "Nombre Viejo", None, 1, 1)
     connection.close()
+
+
+def buy(client, transaction_id, product):
+    form = {"product": product}
+    return client.post(f"/transactions/{transaction_id}/product?month=2031-02", data=form)
+
+
+def test_the_product_of_a_transaction(client, database):
+    first, second = add(database, "Bazar falso"), add(database, "Bazar falso")
+    assert "<dt>Producto</dt>" not in text(client.get(f"/transactions/{first}"))
+    response = buy(client, first, "  Leche   infantil ")
+    assert response.status_code == 303
+    assert response.headers["Location"] == f"{INGRESS_PATH}/transactions/{first}?month=2031-02"
+    products = [row[0] for row in database.execute("SELECT product FROM transactions ORDER BY id")]
+    assert products == ["Leche infantil", None]
+    page = text(client.get(f"/transactions/{first}"))
+    assert "<dt>Producto</dt><dd>Leche infantil</dd>" in page
+    assert 'name="product" value="Leche infantil"' in page
+    # The shop keeps its name, and the search finds both.
+    assert name(database, first) == name(database, second) == ("Bazar Falso", "Bazar Falso")
+    for path in ("/transactions?q=LECHE", "/transactions/edit?q=leche", "/transactions?q=bazar"):
+        page = text(client.get(path))
+        assert page.count("<small>Leche infantil</small>") == 1
+        assert page.count("Bazar Falso") == (2 if "bazar" in path else 1)
+    assert "<small>Leche infantil</small>" in text(client.get("/"))
+    file = client.get("/transactions/export?q=leche").get_data(as_text=True).splitlines()
+    assert file[0].endswith(";Texto del banco;Producto")
+    assert file[1].endswith(";Bazar falso;Leche infantil") and len(file) == 2
+
+    buy(client, first, " ")
+    assert database.execute("SELECT count(product) FROM transactions").fetchone()[0] == 0
+
+
+def test_a_wrong_product(client, database):
+    item = add(database, "Bazar falso")
+    assert buy(client, item, "x" * 200).status_code == 303
+    response = buy(client, item, "y" * 201)
+    assert response.status_code == 422
+    assert "Usa como máximo 200 caracteres." in text(response) and "y" * 201 in text(response)
+    assert buy(client, 99, "Pan").status_code == buy(client, 99, "y" * 201).status_code == 404
+    buy(client, item, "<b>Pan</b>")
+    for path in ("/", "/transactions", "/transactions/edit", f"/transactions/{item}"):
+        page = client.get(path).get_data(as_text=True)
+        assert "&lt;b&gt;Pan" in page and "<b>" not in page

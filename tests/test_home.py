@@ -450,7 +450,8 @@ def test_the_download(client, database):
     add(database, "2031-03-03", 5, "Mercadona", account=2)
     add(database, "2031-02-03", -700, "Ret. efectivo a debito")
     database.execute(
-        "UPDATE transactions SET balance_cents = -5, value_on = '2031-03-05' WHERE id = 1"
+        "UPDATE transactions SET balance_cents = -5, value_on = '2031-03-05', "
+        "product = '=2+2' WHERE id = 1"
     )
     response = client.get("/transactions/export?month=2031-03")
     assert response.headers["Content-Disposition"] == 'attachment; filename="movimientos.csv"'
@@ -467,6 +468,7 @@ def test_the_download(client, database):
             "Importe",
             "Saldo",
             "Texto del banco",
+            "Producto",
         ],
         [
             "04/03/2031",
@@ -478,6 +480,7 @@ def test_the_download(client, database):
             "-1234,56",
             "-0,05",
             '\'=1+1 | Pago; "raro"',
+            "'=2+2",
         ],
         [
             "03/03/2031",
@@ -489,6 +492,7 @@ def test_the_download(client, database):
             "0,05",
             "",
             "Mercadona",
+            "",
         ],
     ]
     everything = client.get("/transactions/export").data.decode()
@@ -511,7 +515,7 @@ def test_the_names_of_the_user_are_not_formulas(client, database):
     database.execute("UPDATE accounts SET name = '=A' WHERE id = 1")
     database.execute("UPDATE categories SET name = '=C' WHERE id = 1")
     row = client.get("/transactions/export").data.decode().splitlines()[1]
-    assert row == "04/03/2031;;'=A;Mercadona;Normal;'=C;-1,00;;Mercadona"
+    assert row == "04/03/2031;;'=A;Mercadona;Normal;'=C;-1,00;;Mercadona;"
 
 
 def test_a_choice_returns_to_the_search(client, database):

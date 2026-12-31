@@ -1,0 +1,53 @@
+{% set section = 'more' %}
+{% extends 'base.html' %}
+{% from 'rows.html' import plural %}
+{% block title %}Recurrentes · Finanzas{% endblock %}
+{% macro charge_link(charge) %}
+<li><a href="{{ url_for('transaction_detail', transaction_id=charge.last.ids[-1], recurring=1) }}"><span><strong>{{ charge.merchant }}</strong>
+  <small>{% if charge.ended %}Último cargo el {{ charge.last.day|day }}{% else %}Próximo cargo: {{ charge.next_on|day }}{% endif %}{% if charge.varies %} · media de los últimos{% endif %}</small>
+  {% if charge.change and not charge.ended %}<small class="{{ 'warning' if charge.change[0] < charge.last.cents else 'success' }}">{{ '▲ Subió' if charge.change[0] < charge.last.cents else '▼ Bajó' }} el {{ charge.change[1]|day }}: antes {{ charge.change[0]|money }}</small>{% endif %}
+</span><span class="amount">{{ (-charge.cents)|money }}</span></a></li>
+{% endmacro %}
+{% block content %}
+<h1>Recurrentes</h1>
+{% if yearly %}
+<dl class="card sum">
+  <div><dt>Al mes, de media</dt><dd>{{ monthly|money }}</dd></div>
+  <div><dt>Al año</dt><dd>{{ yearly|money }}</dd></div>
+</dl>
+<a class="more" href="{{ url_for('transactions', recurring=1) }}">Ver los movimientos</a>
+{% endif %}
+{% if rises %}
+<p class="card warning">⚠ {{ plural(rises|length, 'cargo ha subido', 'cargos han subido') }} de precio: {{ rises|map(attribute='merchant')|join(', ') }}.</p>
+{% endif %}
+{% if upcoming %}
+<section class="card">
+  <h2>Próximos 60 días</h2>
+  <p class="muted">Fechas e importes aproximados, según tus últimos cargos.</p>
+  <ul class="list">
+    {% for item in upcoming %}<li><span><strong>{{ item.charge.merchant }}</strong><small>{{ item.day|day }}{% if item.late %} · aún no aparece{% endif %}</small></span><span class="amount">{{ (-item.charge.cents)|money }}</span></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% for name, charges in groups if charges %}
+<section class="card">
+  <h2>{{ name }}</h2>
+  <ul class="list links">{% for charge in charges %}{{ charge_link(charge) }}{% endfor %}</ul>
+</section>
+{% endfor %}
+{% if ended %}
+<details class="card">
+  <summary>Ya no llegan ({{ ended|length }})</summary>
+  <ul class="list links">{% for charge in ended %}{{ charge_link(charge) }}{% endfor %}</ul>
+</details>
+{% endif %}
+{% if not yearly and not ended %}
+<section class="card empty">
+  <h2>Todavía no hay cargos recurrentes</h2>
+  <p>Aparecen solos cuando un comercio cobra 3 veces con la misma frecuencia. También puedes abrir un movimiento e indicar cada cuánto se repite.</p>
+  <a class="button" href="{{ url_for('transactions') }}">Ver los movimientos</a>
+</section>
+{% else %}
+<p class="muted">¿Sobra o falta alguno? Abre un movimiento y cambia «Se repite».</p>
+{% endif %}
+{% endblock %}

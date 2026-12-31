@@ -10,7 +10,7 @@
 {% if months %}
 <form class="filters" method="get" action="{{ url_for('transactions') }}" autocomplete="off" data-auto>
   <div class="search">
-    <label>Buscar <input type="search" name="q" value="{{ filters.text or '' }}" maxlength="60" placeholder="Comercio o importe" enterkeyhint="search"></label>
+    <label>Buscar <input type="search" name="q" value="{{ filters.text or '' }}" maxlength="60" placeholder="Comercio o producto" enterkeyhint="search"></label>
     <button>Buscar</button>
   </div>
   <label>Fechas
@@ -32,6 +32,7 @@
       {% for account in accounts %}<option value="{{ account.id }}" {% if account.id|string == filters.account %}selected{% endif %}>{{ account.name }}</option>{% endfor %}
     </select>
   </label>
+  <label class="check"><input type="checkbox" name="recurring" value="1"{% if filters.recurring is not none %} checked{% endif %}><span>Solo recurrentes</span></label>
 </form>
 {% if changed > 0 %}<p class="success" role="status">{{ plural(changed, 'movimiento cambiado', 'movimientos cambiados') }}</p>{% endif %}
 {% if suggested and not filters.arguments %}
@@ -52,7 +53,7 @@
     <thead><tr><th class="date">Fecha</th><th class="shop">Comercio</th><th class="tags">Categoría</th>{% if several %}<th class="from">Cuenta</th>{% endif %}<th class="amount">Importe</th></tr></thead>
     <tbody>
       {% for row in rows %}
-      <tr><td class="date">{{ row.booked_on|day }}</td><td class="shop"><a href="{{ url_for('transaction_detail', transaction_id=row.id, page=page if page > 1 else none, **filters.arguments) }}">{{ row.merchant }}</a></td><td class="tags"><span class="tag{% if row.type == 'normal' and not row.category %} none{% endif %}">{{ target_name(row) }}</span></td>{% if several %}<td class="from">{{ row.account }}</td>{% endif %}<td class="amount{% if row.amount_cents > 0 and row.type != 'transfer' %} in{% endif %}">{{ '+' if row.amount_cents > 0 }}{{ row.amount_cents|money }}</td></tr>
+      <tr><td class="date">{{ row.booked_on|day }}</td><td class="shop"><a href="{{ url_for('transaction_detail', transaction_id=row.id, page=page if page > 1 else none, **filters.arguments) }}">{{ row.merchant }}</a>{% if row.product %}<small>{{ row.product }}</small>{% endif %}</td><td class="tags"><span class="tag{% if row.type == 'normal' and not row.category %} none{% endif %}">{{ target_name(row) }}</span>{% if row.id in repeated %} <span class="tag">↻ Recurrente</span>{% endif %}</td>{% if several %}<td class="from">{{ row.account }}</td>{% endif %}<td class="amount{% if row.amount_cents > 0 and row.type != 'transfer' %} in{% endif %}">{{ '+' if row.amount_cents > 0 }}{{ row.amount_cents|money }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

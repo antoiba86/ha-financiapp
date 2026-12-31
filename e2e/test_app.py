@@ -2,6 +2,7 @@
 
 import re
 from base64 import b64encode
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -67,7 +68,8 @@ def test_every_page_opens_and_fits(app: Page):
         expect(app.locator("nav [aria-current=page]")).to_have_text(link)
         check_layout(app)
     more = (
-        "Cuentas", "Categorías", "Presupuestos", "Reglas", "Traspasos", "Ajustes", "Diagnóstico",
+        "Cuentas", "Categorías", "Presupuestos", "Recurrentes", "Reglas", "Traspasos", "Ajustes",
+        "Diagnóstico",
     )  # fmt: skip
     for link in more:
         app.get_by_role("navigation").get_by_role("link", name="Más").click()
@@ -458,6 +460,55 @@ def test_categories_rules_and_transfers(app: Page):
         item.locator("summary").click()
         item.get_by_role("button", name="Sí, eliminar").click()
         expect(item).to_have_count(0)
+
+
+def test_recurring_charges(app: Page):
+    add_account(app, "Cuenta A")
+    today = datetime.now().astimezone().date()
+    rows = ["Fecha;Concepto;Importe"]
+    for number, (days, price) in enumerate(((95, 999), (64, 999), (34, 999), (4, 1299))):
+        day = f"{today - timedelta(days=days):%d/%m/%Y}"
+        rows.append(f"{day};Series falsas;-{price // 100},{price % 100}")
+        rows.append(f"{day};Adeudo Luz Falsa;-{40 + 7 * number},15")
+    rows.append(f"{today:%d/%m/%Y};Tienda inventada;-8,20")
+    upload(app, "Cuenta A", "a.csv", "\n".join(rows).encode())
+    app.get_by_role("button", name="Importar 9 movimientos").click()
+    expect_heading(app, "Importación")
+    go_to(app, "Inicio")
+    expect(app.get_by_role("heading", name="Próximos cargos")).to_be_visible()
+    check_layout(app, "inicio con recurrentes")
+    app.get_by_role("link", name="1 cargo ha subido de precio").click()
+    expect_heading(app, "Recurrentes")
+    check_layout(app, "recurrentes con datos")
+    app.get_by_role("link", name="Ver los movimientos").click()
+    expect(table_rows(app)).to_have_count(8)
+    check_layout(app, "solo recurrentes")
+    app.wait_for_load_state()
+    app.get_by_label("Solo recurrentes").uncheck()
+    expect(table_rows(app)).to_have_count(9)
+    table_rows(app, "Series Falsas").first.get_by_role("link").click()
+    app.get_by_label("Producto").fill("Películas y dibujos para los niños, plan de un año")
+    app.get_by_role("button", name="Guardar el producto").click()
+    expect(app.locator("dd", has_text="Películas")).to_be_visible()
+    check_layout(app, "se repite")
+    go_to(app, "Movimientos")
+    expect(table_rows(app, "Películas")).to_have_count(1)
+    check_layout(app, "movimientos con producto")
+    table_rows(app, "Películas").get_by_role("link").click()
+    app.get_by_label("Cada cuánto cobra").select_option(label="No se repite")
+    app.get_by_role("button", name="Guardar la frecuencia").click()
+    expect_heading(app, "Recurrentes")
+    expect(app.get_by_role("main")).not_to_contain_text("Series Falsas")
+    go_to(app, "Importar")
+    app.get_by_role("link", name="a.csv").first.click()
+    app.get_by_text("Deshacer esta importación").click()
+    app.get_by_role("button", name="Sí, deshacer").click()
+    expect_heading(app, "Importar")
+    go_to(app, "Más", "Cuentas")
+    item = app.get_by_role("listitem").filter(has_text="Cuenta A")
+    item.locator("summary").click()
+    item.get_by_role("button", name="Sí, eliminar").click()
+    expect(item).to_have_count(0)
 
 
 def test_a_file_from_an_automation(app: Page):

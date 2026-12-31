@@ -6,7 +6,15 @@ from pathlib import Path
 
 from flask import Flask, Response, abort, g, render_template, request
 
-from . import account_routes, budget_routes, category_routes, db, import_routes, intake_routes
+from . import (
+    account_routes,
+    budget_routes,
+    category_routes,
+    db,
+    import_routes,
+    intake_routes,
+    recurring_routes,
+)
 from .categorise import classify_new
 from .context import get_db
 from .dates import format_date, format_month
@@ -105,6 +113,7 @@ def create_app(
     account_routes.register(app)
     budget_routes.register(app)
     category_routes.register(app)
+    recurring_routes.register(app)
     reader = ImportReader(database, files)
     app.extensions["import_reader"] = reader
     import_routes.register(app)

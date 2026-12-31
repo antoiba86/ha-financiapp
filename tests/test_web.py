@@ -21,6 +21,7 @@ PAGES = [
     "/settings",
     "/budgets",
     "/transactions/edit",
+    "/recurring",
 ]
 
 
