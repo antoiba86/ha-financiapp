@@ -8,8 +8,15 @@ from test_import import text
 
 from app import categorise, dates, db
 from app.categorise import Target, classify_new
-from app.periods import MonthRule, format_days, format_period, shift_month
-from app.reports import Bar, make_bars
+from app.periods import (
+    MonthRule,
+    format_days,
+    format_period,
+    join_months,
+    shift_month,
+    split_months,
+)
+from app.reports import Bar, Trend, make_bars, spark_path, spending_and_income
 from app.transactions import _csv_amount, _csv_text
 from conftest import INGRESS_PATH
 
@@ -43,7 +50,18 @@ def heading(page):
 
 
 def hero(page):
-    return re.search(r"<small>Gastos</small>(.*?)</p>", page)[1]
+    return figure(page, "Gastos")
+
+
+def chips(page):
+    """Return the period of each button, and whether it is the chosen one, by its text."""
+    found = re.findall(r'<a href="[^"]*/\?month=([^"]*)"( aria-current="true")?>(.*?)</a>', page)
+    return {name: (period, bool(chosen)) for period, chosen, name in found}
+
+
+def figure(page, name):
+    """Return the amount of one of the figures at the top."""
+    return re.search(rf"<span>{name}</span><strong>(.*?)</strong>", page)[1]
 
 
 def bars(page):
@@ -70,6 +88,29 @@ def test_periods():
     ]
 
 
+def test_some_months_as_a_period():
+    assert join_months("2031-02", "2030-11") == "2030-11..2031-02"
+    assert join_months("2031-02", "2031-02") == "2031-02"
+    assert split_months("2030-11..2031-02") == ("2030-11", "2031-02")
+    wrong_periods = (
+        "2031-02",
+        "2031-02..2031-02",
+        "2031-03..2031-02",
+        "2031-01..2031-13",
+        "2031-00..2031-01",
+        "1999-01..2031-01",
+        "2031-01..2031-02x",
+        "3m",
+        "",
+    )
+    for wrong in wrong_periods:
+        assert split_months(wrong) is None
+    assert MonthRule().dates("2030-11..2031-02", TODAY) == ("2030-11-01", "2031-02-28")
+    assert MonthRule(27).dates("2030-11..2031-02", TODAY) == ("2030-10-27", "2031-02-26")
+    assert format_period("2031-02..2031-09") == "Febrero a septiembre 2031"
+    assert format_period("2030-11..2031-02") == "Noviembre 2030 a febrero 2031"
+
+
 def test_format_days():
     first = date(2031, 2, 1)
     assert format_days(first, date(2031, 3, 2)) == "del 1 de febrero al 2 de marzo"
@@ -94,11 +135,80 @@ def test_make_bars():
     ]
 
 
+def test_the_line_of_a_figure():
+    assert spark_path([0, 50, 100]) == "M0 32L50 17L100 2"
+    assert spark_path([-10, -20]) == "M0 2L100 32"
+    assert spark_path([5, 5]) == "M0 17L100 17"
+
+
+def test_the_months_of_a_line():
+    assert Trend("2030-07", "2030-11", [], []).months == "De julio a noviembre"
+    assert Trend("2030-11", "2031-02", [], []).months == "De noviembre 2030 a febrero 2031"
+    assert Trend("2030-07", "2030-08", [100, 5], [30, 7]).saved == [-70, 2]
+
+
+def test_the_line_has_only_complete_months(database):
+    def trend(first, last):
+        return spending_and_income(database, first, last, MonthRule(), "2031-03")
+
+    assert trend("2030-10", "2031-03") is None
+    add(database, "2031-03-01", -900)
+    add(database, "2031-02-28", -200)
+    # One complete month is not a line.
+    assert trend("2030-10", "2031-03") is None
+    add(database, "2030-12-01", -100)
+    add(database, "2030-12-02", 5000, "Abono de nómina")
+    # January has no transactions, and there is nothing before December.
+    assert trend("2030-10", "2031-03") == Trend("2030-12", "2031-02", [100, 0, 200], [5000, 0, 0])
+    assert trend("2031-01", "2031-02") is None
+    assert trend("2030-12", "2031-01") == Trend("2030-12", "2031-01", [100, 0], [5000, 0])
+
+
+def test_the_figures_have_a_line_and_a_change(client, database):
+    for day, cents in (("2030-08-01", -100), ("2030-09-01", -300), ("2031-02-05", -400)):
+        add(database, day, cents)
+    add(database, "2031-02-06", 1000, "Abono de nómina")
+    page = home(client, "2031-02")
+    # Six months end in February, so August is not in the line.
+    assert page.count("<small>De septiembre 2030 a febrero 2031</small>") == 3
+    assert '<path d="M0 10L20 32L40 32L60 32L80 32L100 2"/>' in page
+    assert page.count("Lo mismo que") == 0 and " que en enero" not in page
+    add(database, "2031-03-05", -300)
+    add(database, "2031-03-06", 900, "Abono de nómina")
+    page = home(client)
+    changes = re.findall(r'<small class="(success|warning)">(.*?)</small>', page)
+    days = "que del 1 al 6 de febrero"
+    assert changes == [
+        ("success", f"▼ 1,00 € menos {days}"),
+        ("warning", f"▼ 1,00 € menos {days}"),
+    ]
+    assert f"<small>Lo mismo {days}</small>" in page
+    add(database, "2031-03-06", -500)
+    page = home(client)
+    assert f'<small class="warning">▲ 4,00 € más {days}</small>' in page
+    assert f'<small class="warning">▼ 5,00 € menos {days}</small>' in page
+
+
+def test_the_arrows_and_the_period(client, database):
+    for day in ("2031-01-10", "2031-02-10", "2031-04-10"):
+        add(database, day, -1000)
+    # April is in the future, so the page opens the month of today only when it has transactions.
+    assert heading(home(client)) == "Abril 2031"
+    add(database, "2031-03-10", -1000)
+    page = home(client)
+    assert heading(page) == "Marzo 2031"
+    arrows = re.findall(r'<a class="arrow" href="[^"]*month=([^"]*)" aria-label="(.*?)"', page)
+    assert arrows == [("2031-02", "Febrero 2031"), ("2031-04", "Abril 2031")]
+    # A normal month needs no dates.
+    assert "Del 01/03/2031" not in page
+    assert page.count('<svg viewBox="0 0 100 34" preserveAspectRatio="none"') == 3
+
+
 def test_the_first_steps(client, tmp_path):
     assert "Empieza por tus cuentas" in home(client)
     client.post("/accounts", data={"name": "Común", "bank": "A"})
     page = home(client)
-    assert "Importa tu primer extracto" in page and "Tus cuentas" in page
+    assert "Importa tu primer extracto" in page and "Añadir saldo" in page
 
 
 def test_the_month(client, database):
@@ -113,8 +223,8 @@ def test_the_month(client, database):
     page = home(client)
     assert heading(page) == "Marzo 2031"
     assert hero(page) == "110,00 €"
-    assert "<dt>Ingresos</dt><dd>2.000,00 €</dd>" in page
-    assert "<dt>Ingresos menos gastos</dt><dd>1.890,00 €</dd>" in page
+    assert figure(page, "Ingresos") == "2.000,00 €"
+    assert figure(page, "Ingresos menos gastos") == "1.890,00 €"
     # Cash has its own bar, and a refund makes the bar of its category smaller.
     month = "/transactions?month=2031-03&amp;category="
     assert bars(page) == [
@@ -207,7 +317,8 @@ def test_several_months(client, database):
     add(database, "2031-03-10", -1500, "Mercadona")
     page = home(client, "3m")
     assert heading(page) == "Últimos 3 meses" and hero(page) == "45,00 €"
-    assert "Una media de 15,00 € al mes" in page
+    assert figure(page, "Media de gastos al mes") == "15,00 €"
+    assert "<small>3 meses con movimientos</small>" in page
     assert bars(page) == [
         ("/?month=2031-03", "Marzo 2031", "15,00 €", "50"),
         ("/?month=2031-02", "Febrero 2031", "0,00 €", "0"),
@@ -217,16 +328,80 @@ def test_several_months(client, database):
     assert "aria-label=" not in page[page.index('class="period"') : page.index("</h2>")]
     page = home(client, "2030")
     assert heading(page) == "Año 2030" and hero(page) == "99,00 €"
-    assert '<option value="2030" selected>Año 2030</option>' in page
-    # One month needs no average.
-    assert "Una media" not in page and "Gastos por mes" not in page
+    assert chips(page)["2030"] == ("2030", True)
+    assert "<small>1 mes con movimientos</small>" in page
+    assert "Gastos por mes" not in page
+
+
+def test_the_buttons_of_the_period(client, database):
+    add(database, "2031-02-10", -1000)
+    page = home(client, "2031-03")
+    assert chips(page) == {
+        "Este mes": ("2031-03", True),
+        "3 meses": ("3m", False),
+        "6 meses": ("6m", False),
+        "12 meses": ("12m", False),
+        "2031": ("2031", False),
+    }
+    assert [name for name, (_, chosen) in chips(home(client, "6m")).items() if chosen] == [
+        "6 meses"
+    ]
+
+
+def test_choose_the_first_and_the_last_month(client, database):
+    for day, cents in (("2030-11-10", -100), ("2030-12-10", -200), ("2031-02-10", -600)):
+        add(database, day, cents)
+    add(database, "2031-03-10", -5000)
+    # The order of the two months does not matter.
+    for first, last in (("2030-12", "2031-02"), ("2031-02", "2030-12")):
+        response = client.get(f"/?from={first}&to={last}")
+        assert response.status_code == 303
+        assert response.headers["Location"] == f"{INGRESS_PATH}/?month=2030-12..2031-02"
+    page = home(client, "2030-12..2031-02")
+    assert heading(page) == "Diciembre 2030 a febrero 2031"
+    assert hero(page) == "8,00 €" and figure(page, "Media de gastos al mes") == "4,00 €"
+    assert [bar[1] for bar in bars(page)[:2]] == ["Febrero 2031", "Diciembre 2030"]
+    first, last = re.findall(r'<option value="([^"]*)" selected>', page)
+    assert (first, last) == ("2030-12", "2031-02")
+    # The links go to the same months.
+    assert "/transactions?month=2030-12..2031-02" in page
+    page = text(client.get("/transactions?month=2030-12..2031-02"))
+    assert "<dt>Movimientos</dt><dd>2</dd>" in page
+    assert (
+        '<option value="2030-12..2031-02" selected>Diciembre 2030 a febrero 2031</option>' in page
+    )
+    assert ".." not in text(client.get("/transactions?month=2031-02..2030-12"))
+    # The same month twice is one month.
+    assert client.get("/?from=2031-02&to=2031-02").headers["Location"].endswith("?month=2031-02")
+
+
+def test_months_that_cannot_be_chosen(client, database):
+    add(database, "2031-01-10", -100)
+    add(database, "2031-03-10", -100)
+    page = home(client)
+    assert "<summary>Elegir meses</summary>" in page
+    assert re.findall(r'<option value="([^"]*)" selected>', page) == ["2031-03", "2031-03"]
+    for wrong in ("2030-12..2031-02", "2031-02..2031-04", "x..y"):
+        assert heading(home(client, wrong)) == "Marzo 2031"
+    # One of the two months is not enough.
+    for query in ("from=2031-01", "to=2031-01"):
+        assert heading(text(client.get(f"/?{query}"))) == "Marzo 2031"
+    assert heading(home(client, "2031-01..2031-03")) == "Enero a marzo 2031"
+    # A longer period shows the months that exist.
+    page = home(client, "12m")
+    assert re.findall(r'<option value="([^"]*)" selected>', page) == ["2031-01", "2031-03"]
+
+
+def test_one_month_has_nothing_to_choose(client, database):
+    add(database, "2031-03-10", -100)
+    assert "Elegir meses" not in home(client)
 
 
 def test_the_years_are_listed_the_newest_first(client, database):
     for day in ("2029-05-01", "2031-01-01", "2030-01-01"):
         add(database, day, -100)
     page = home(client)
-    assert re.findall(r'<option value="(\d{4})"', page) == ["2031", "2030", "2029"]
+    assert list(chips(page))[4:] == ["2031", "2030", "2029"]
 
 
 def test_what_to_review(client, database):
@@ -351,4 +526,4 @@ def test_an_income_category_is_not_a_bar(client, database):
     add(database, "2031-03-04", -100)
     categorise.choose(database, 1, Target(category_id=14), whole_merchant=False)
     page = home(client)
-    assert bars(page) == [] and "<dt>Ingresos</dt><dd>-1,00 €</dd>" in page
+    assert bars(page) == [] and figure(page, "Ingresos") == "-1,00 €"

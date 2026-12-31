@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- **Dark design.** The app is always dark, with thin borders and one colour for each meaning: green
+  is better and amber is a warning. The menu is at the bottom on every screen.
+- **Your balance first.** **Inicio** starts with the total of your accounts. It names an account
+  when its balance is missing.
+- **The month in four figures.** See your spending, your income, the difference and the budget that
+  is left. Each figure shows its change, and a line shows the last complete months.
+- **Choose the months.** Buttons in **Inicio** show this month, the last 3, 6 or 12 months or a year.
+  With **Elegir meses**, choose the first and the last month that you want to see.
+
 ## 0.7.0
 
 - **Monthly budgets.** In **Más → Presupuestos**, write how much you want to spend in each category.

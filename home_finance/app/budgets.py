@@ -49,8 +49,8 @@ def list_budgets(connection: sqlite3.Connection, spent: Mapping[str, int]) -> li
 
 
 def add_budgets(budgets: list[Budget]) -> Budget | None:
-    """Return the total, or None when one budget or none makes it useless."""
-    if len(budgets) < 2:
+    """Return the total, or None without budgets."""
+    if not budgets:
         return None
     return Budget("", "Total", sum(b.cents for b in budgets), sum(b.spent_cents for b in budgets))
 

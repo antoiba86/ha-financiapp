@@ -14,6 +14,7 @@
 {%- endmacro %}
 {% macro period_options(months, years, chosen) %}
 <optgroup label="Varios meses">
+  {% if chosen and '..' in chosen %}<option value="{{ chosen }}" selected>{{ chosen|period }}</option>{% endif %}
   {% for value in last_months + years %}<option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ value|period }}</option>{% endfor %}
 </optgroup>
 <optgroup label="Un mes">
