@@ -163,6 +163,16 @@ MIGRATIONS = [
     UPDATE transactions SET type = 'normal', category_source = NULL, merchant = NULL
         WHERE type = 'transfer' AND category_source = 'bank';
     """,
+    """
+    -- These direct debits had the words of the bank as their merchant, and not the company. The
+    -- app names them again when it starts. A rule for the wrong name cannot follow them, so its
+    -- category becomes a choice of the user.
+    UPDATE transactions SET category_source = 'user', rule_id = NULL
+        WHERE rule_id IN (SELECT id FROM rules WHERE match_type = 'merchant')
+        AND (normalise(raw_description) LIKE 'adeudo a su cargo%' OR merchant LIKE '%cpvr');
+    UPDATE transactions SET merchant = NULL
+        WHERE normalise(raw_description) LIKE 'adeudo a su cargo%' OR merchant LIKE '%cpvr';
+    """,
 ]
 
 

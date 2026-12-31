@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from extracts import BBVA_ROWS, bbva_xlsx, trade_republic_csv
 
@@ -44,7 +44,8 @@ def check_layout(page: Page, name: str = "") -> None:
     small = page.evaluate(
         """min => [...document.querySelectorAll('a, button, input, select, summary')]
           .filter(e => e.checkVisibility())
-          .map(e => e.type === 'checkbox' ? e.closest('label') : e)
+          // The label of a checkbox and the row of a link are the real targets.
+          .map(e => (e.type === 'checkbox' ? e.closest('label') : e.closest('tr')) ?? e)
           .map(e => [e.innerText || e.name, Math.round(e.getBoundingClientRect().height)])
           .filter(([, height]) => height < min)""",
         MIN_TOUCH,
@@ -113,6 +114,11 @@ def go_to(page: Page, *links: str) -> None:
         page.get_by_role("link", name=link).click()
 
 
+def table_rows(page: Page, text: str = "") -> Locator:
+    """The transactions in Movimientos."""
+    return page.locator("tbody tr", has_text=text)
+
+
 def expect_heading(page: Page, text: str) -> None:
     expect(page.get_by_role("heading", level=1)).to_have_text(text)
 
@@ -141,23 +147,35 @@ def test_import_and_undo(app: Page):
     confirm.click()
     expect_heading(app, "Importación")
     go_to(app, "Movimientos")
-    expect(app.get_by_role("listitem")).to_have_count(3)
+    expect(table_rows(app)).to_have_count(3)
     check_layout(app)
     app.get_by_label("Buscar").fill("2,50")
     app.get_by_role("button", name="Buscar").click()
-    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
+    expect(table_rows(app)).to_have_count(2)
     with app.expect_download() as download:
         app.get_by_role("link", name="Descargar en CSV").click()
     assert download.value.path().read_text(encoding="utf-8-sig").count("-2,50") == 2
-    app.get_by_label("Buscar").fill("")
-    app.locator("summary", has_text="Filtrar").click()
-    check_layout(app, "filtros")
+    # The filters work together, and each one changes the list at once.
     app.locator("select[name=account]").select_option(label=account)
+    expect(app).to_have_url(re.compile(r"q=2%2C50&month=&category=&account=\d+$"))
+    app.locator("select[name=category]").select_option(label="Ropa")
+    expect(app.get_by_role("heading", name="Ningún movimiento coincide")).to_be_visible()
+    expect(app.get_by_text(f"Has elegido: «2,50» · Ropa · {account}.")).to_be_visible()
+    check_layout(app, "ningún movimiento")
+    app.get_by_role("link", name="Quitar los filtros").click()
+    expect(table_rows(app)).to_have_count(3)
     app.locator("select[name=month]").select_option(label="Febrero 2031")
-    app.get_by_role("button", name="Ver").click()
-    expect(app).to_have_url(re.compile(r"account=\d+&month=2031-02&category=$"))
-    expect(app.get_by_role("listitem")).to_have_count(3)
+    expect(app).to_have_url(re.compile(r"month=2031-02&category=&account=$"))
+    expect(table_rows(app)).to_have_count(3)
     check_layout(app, "movimientos filtrados")
+    # Each total is below its name.
+    for name in ("Ingresos", "Gastos", "Movimientos"):
+        total = app.locator(".sum div", has_text=name)
+        label, number = (total.locator(tag).bounding_box() for tag in ("dt", "dd"))
+        assert number["y"] >= label["y"] + label["height"] and number["x"] == label["x"]
+    # The link covers the whole row. Force clicks what is at that point, as a finger does.
+    table_rows(app).first.locator(".amount").click(force=True)
+    expect_heading(app, "Movimiento")
     go_to(app, "Inicio")
     expect_heading(app, "Inicio")
     check_layout(app, "inicio con datos")
@@ -165,7 +183,7 @@ def test_import_and_undo(app: Page):
     app.get_by_role("link", name="2031", exact=True).click()
     expect(app.get_by_role("heading", name="Año 2031")).to_be_visible()
     app.get_by_role("link", name="Sin categoría 5,00 €").click()
-    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
+    expect(table_rows(app)).to_have_count(2)
     go_to(app, "Inicio")
     app.locator(".accounts a", has_text=account).click()
     expect(app.get_by_text("Saldo a 04/02/2031")).to_be_visible()
@@ -173,7 +191,7 @@ def test_import_and_undo(app: Page):
     expect(app.locator("output")).to_have_text("01/02/2031 · 1.100,21 €")
     check_layout(app, "cuenta con saldo")
     app.get_by_role("link", name="Ver movimientos").click()
-    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(3)
+    expect(table_rows(app)).to_have_count(3)
 
     # The same file again: nothing is new.
     upload(app, account, "bbva.xlsx", bbva_xlsx())
@@ -270,10 +288,10 @@ def test_categories_rules_and_transfers(app: Page):
 
     # One change for every transaction of the shop.
     go_to(app, "Movimientos")
-    shop = app.get_by_role("link", name="Tienda Inventada")
+    shop = table_rows(app, "Tienda Inventada")
     expect(shop).to_have_count(2)
     check_layout(app, "movimientos con traspaso")
-    shop.first.click()
+    shop.first.get_by_role("link").click()
     check_layout(app)
     app.locator("select[name=target]").select_option(label="Ocio")
     app.get_by_role("button", name="Guardar").click()
@@ -286,20 +304,19 @@ def test_categories_rules_and_transfers(app: Page):
     go_to(app, "Inicio")
     check_layout(app, "inicio con dos cuentas")
     go_to(app, "Movimientos")
-    app.locator("summary", has_text="Filtrar").click()
     app.locator("select[name=category]").select_option(label="No cuentan")
-    app.get_by_role("button", name="Ver").click()
-    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
+    expect(app).to_have_url(re.compile("category=transfer"))
+    expect(table_rows(app)).to_have_count(2)
     check_layout(app, "movimientos traspasos")
     app.get_by_role("link", name="Envío a Ahorro").click()
     check_layout(app, "movimiento que no cuenta")
     app.get_by_role("button", name="Contar como gasto").click()
     # The list shows only what does not count.
-    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(1)
+    expect(table_rows(app)).to_have_count(1)
     go_to(app, "Movimientos")
     app.get_by_role("link", name="Envío a Ahorro").click()
     app.get_by_role("button", name="No contar").click()
-    expect(app.get_by_role("link", name="No cuenta")).to_have_count(2)
+    expect(table_rows(app, "No cuenta")).to_have_count(2)
 
     # Several transactions at once.
     go_to(app, "Movimientos")
@@ -330,7 +347,7 @@ def test_categories_rules_and_transfers(app: Page):
     expect(app.get_by_role("link", name="Quedan 1.000,50 € de 1.000,50 €")).to_be_visible()
     check_layout(app, "inicio con presupuestos")
     health.click()
-    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
+    expect(table_rows(app)).to_have_count(2)
     go_to(app, "Más", "Presupuestos")
     for name in ("Salud", "Ocio"):
         app.get_by_label(name).fill("")

@@ -73,7 +73,7 @@ If the balance is different from the one in your bank, or if the app cannot calc
 
 1. Open **Movimientos**, or select an account in **Inicio** and then **Ver movimientos**.
 2. To search, write a shop, a text of the bank or an amount such as `45,30`, then select **Buscar**.
-3. To filter, open **Filtrar**, select an account, a period and a category, then select **Ver**.
+3. To filter, select the dates, a category or an account. To see everything again, select **Quitar los filtros**.
 4. To save the list, select **Descargar en CSV**.
 
 The totals are for what you select. A transfer counts as spending when it goes out and as income when it comes in. Withdrawn cash counts as spending when you withdraw it. A refund makes the spending smaller.

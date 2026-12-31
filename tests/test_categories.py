@@ -10,7 +10,7 @@ from app.main import create_app
 from conftest import INGRESS_PATH
 from extracts import bbva_xlsx
 
-GROCERIES, RESTAURANTS, INCOME, OTHER = 1, 2, 14, 15
+GROCERIES, RESTAURANTS, UTILITIES, INCOME, OTHER = 1, 2, 4, 14, 15
 
 
 @pytest.fixture
@@ -216,22 +216,25 @@ def test_refunds_transfers_and_cash_in_the_totals(client, database):
     assert figures(page) == {
         "Movimientos": "5",
         "Ingresos": "1.003,00 €",
-        "Gastos": "-42,00 €",
+        "Gastos": "42,00 €",
     }
     assert "Para contar un movimiento o no" not in page
     add(database, "Ret. efectivo a debito", -6000)
     assert "Para contar un movimiento o no" not in text(client.get("/transactions"))
     moved = add(database, "Transferencia realizada | Traspaso entre cuentas", -7000)
-    assert figures(text(client.get("/transactions")))["Gastos"] == "-172,00 €"
+    assert figures(text(client.get("/transactions")))["Gastos"] == "172,00 €"
     choose(client, moved, "transfer")
     page = text(client.get("/transactions"))
     assert figures(page) == {
         "Movimientos": "7",
         "Ingresos": "1.003,00 €",
-        "Gastos": "-102,00 €",
-        "De ellos, efectivo sacado": "-60,00 €",
+        "Gastos": "102,00 €",
+        "De ellos, efectivo sacado": "60,00 €",
         "No cuentan": "-70,00 €",
     }
+    assert list(figures(page)) == [
+        "Ingresos", "Gastos", "De ellos, efectivo sacado", "No cuentan", "Movimientos",
+    ]  # fmt: skip
     assert "Para contar un movimiento o no, ábrelo." in page
     for category, count in (("1", 2), ("none", 2), ("cash", 1), ("transfer", 1), ("x", 7)):
         page = text(client.get(f"/transactions?category={category}"))
@@ -439,6 +442,82 @@ def test_version_6_counts_what_the_app_left_out(tmp_path, own):
         ("transfer", None, "user"),
         ("transfer", None, "rule"),
         ("cash", None, "bank"),
+    ]
+    connection.close()
+
+
+def test_a_rule_reads_the_bank_text_of_a_new_transaction(database):
+    categorise.add_rule(database, "referencia oculta", Target(category_id=RESTAURANTS))
+    item = add(database, "Tienda falsa | Referencia oculta")
+    assert state(database, item) == ("normal", RESTAURANTS, "rule")
+
+
+def test_version_7_names_the_company_of_a_direct_debit(tmp_path):
+    path = tmp_path / "finance.db"
+    db.migrate(path, db.MIGRATIONS[:6])
+    connection = db.connect(path)
+    connection.execute("INSERT INTO accounts (name, bank) VALUES ('A', 'A')")
+    connection.execute(
+        "INSERT INTO rules (match_type, pattern, words, type, category_id) VALUES "
+        "('merchant', 'A Su Cargo', 'a su cargo', 'normal', 1), "
+        "('contains', 'tienda', 'tienda', 'normal', 2)"
+    )
+    wrong = "A Su Cargo"
+    connection.executemany(
+        "INSERT INTO transactions (account_id, booked_on, amount_cents, raw_description, "
+        "merchant, type, category_id, category_source, rule_id) "
+        "VALUES (1, '2031-01-01', -1, ?, ?, ?, ?, ?, ?)",
+        [
+            (
+                "Adeudo a su cargo | N 1 DIGI SPAIN TELECOM SA  CPVR",
+                wrong,
+                "normal",
+                None,
+                None,
+                None,
+            ),
+            ("Adeudo a su cargo | N 2 Club falso", wrong, "normal", 3, "user", None),
+            ("Adeudo a su cargo | N 3 Club falso", wrong, "normal", None, None, None),
+            ("Adeudo a su cargo | N 4 Gimnasio falso", wrong, "normal", 1, "rule", 1),
+            ("Adeudo a su cargo | N 5 Tienda falsa", wrong, "normal", 2, "rule", 2),
+            ("Adeudo a su cargo | N 6 Otra cuenta", wrong, "transfer", None, "user", None),
+            ("Adeudo de cuotas | N 7 Coro falsoCPVR", "Coro Falsocpvr", "normal", None, None, None),
+            ("Adeudo a su cargo", wrong, "normal", 3, "user", None),
+            ("Adeudo a su cargo", wrong, "normal", None, None, None),
+            ("Adeudo banco falso | N 8", "Mi Nombre", "normal", 1, "rule", 1),
+        ],
+    )
+    before = [row[0] for row in connection.execute("SELECT raw_description FROM transactions")]
+    create_app(tmp_path)
+    names = [row[0] for row in connection.execute("SELECT merchant FROM transactions ORDER BY id")]
+    assert names == [
+        "Digi",
+        "Club Falso",
+        "Club Falso",
+        "Gimnasio Falso",
+        "Tienda Falsa",
+        "Otra Cuenta",
+        "Coro Falso",
+        "Recibo",
+        "Recibo",
+        "Mi Nombre",
+    ]
+    assert [state(connection, number) for number in range(1, 11)] == [
+        ("normal", UTILITIES, "bank"),
+        ("normal", 3, "user"),
+        # It follows the choice for the same company.
+        ("normal", 3, "merchant"),
+        ("normal", 1, "user"),
+        ("normal", 2, "rule"),
+        ("transfer", None, "user"),
+        ("normal", None, None),
+        ("normal", 3, "user"),
+        # A debit without a name follows nobody.
+        ("normal", None, None),
+        ("normal", 1, "rule"),
+    ]
+    assert before == [
+        row[0] for row in connection.execute("SELECT raw_description FROM transactions")
     ]
     connection.close()
 
