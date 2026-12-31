@@ -2,10 +2,11 @@
 {% for kind, label in kinds.items() %}
 <optgroup label="{{ label }}">
   {% for category in categories if category.kind == kind %}<option value="{{ category.id }}"{% if chosen == category.id|string %} selected{% endif %}>{{ category.name }}</option>{% endfor %}
+  {% if kind == 'expense' %}<option value="cash"{% if chosen == 'cash' %} selected{% endif %}>{{ type_names.cash }}</option>{% endif %}
 </optgroup>
 {% endfor %}
-<optgroup label="No es gasto ni ingreso">
-  {% for value, label in type_names.items() %}<option value="{{ value }}"{% if chosen == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+<optgroup label="Ni gasto ni ingreso">
+  <option value="transfer"{% if chosen == 'transfer' %} selected{% endif %}>{{ type_names.transfer }}</option>
 </optgroup>
 {% endmacro %}
 {% macro target_name(row) -%}

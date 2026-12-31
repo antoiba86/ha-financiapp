@@ -36,7 +36,7 @@ MAX_NAME_LENGTH = 40
 MIN_RULE_LENGTH = 3
 RECENT = 5
 KINDS = {"expense": "Gastos", "income": "Ingresos"}
-TYPES = {TRANSFER: "Traspaso", CASH: "Efectivo sacado"}
+TYPES = {TRANSFER: "No cuenta", CASH: "Efectivo sacado"}
 
 Page = str | tuple[str, int] | Response
 

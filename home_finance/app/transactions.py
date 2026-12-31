@@ -16,7 +16,7 @@ PAGE_SIZE = 200
 MAX_TEXT_LENGTH = 60
 SPECIAL_CATEGORIES = {
     "none": "Sin categoría",
-    "transfer": "Traspasos",
+    "transfer": "No cuentan",
     "cash": "Efectivo sacado",
 }
 

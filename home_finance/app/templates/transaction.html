@@ -20,6 +20,19 @@
   {% if row.category_source == 'rule' %}<p class="muted">Sale de tu regla «{{ row.pattern }}».</p>
   {% elif row.category_source %}<p class="muted">{{ reasons[row.category_source] }}</p>{% endif %}
 </section>
+{% set kind = 'gasto' if row.amount_cents < 0 else 'ingreso' %}
+<section class="card">
+  {% if row.type == 'transfer' %}
+  <h2>No cuenta en tus totales</h2>
+  <p class="muted">No es un gasto ni un ingreso, como el dinero que pasas entre tus cuentas.</p>
+  {% else %}
+  <h2>Cuenta en tus totales</h2>
+  <p class="muted">Si es dinero que pasas entre tus cuentas, puedes no contarlo.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('categorise_transaction', transaction_id=row.id, **back) }}">
+    <button class="secondary" name="target" value="{{ 'none' if row.type == 'transfer' else 'transfer' }}">{{ 'Contar como ' ~ kind if row.type == 'transfer' else 'No contar' }}</button>
+  </form>
+</section>
 <section class="card">
   <h2>Cambiar la categoría</h2>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

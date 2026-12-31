@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from .importers.columns import normalise
 from .known_shops import category_of_mcc, find_shop
 
+# Money that is not spending or income.
 TRANSFER = "transfer"
 CASH = "cash"
 UNNAMED_TRANSFER = "Transferencia"
@@ -87,7 +88,7 @@ def _bbva(parts: list[str]) -> Merchant:
         return _shop(parts[0].strip()[len("adeudo ") :])
     if concept.startswith(("transferencia ", "abono por transferencia ")):
         if normalise(detail).startswith("traspaso entre cuentas"):
-            return Merchant("Traspaso entre cuentas", TRANSFER)
+            return Merchant("Traspaso entre cuentas")
         return _shop(UNNAMED_TRANSFER if not detail or NO_NAME.match(detail) else detail)
     return _shop(parts[0])
 

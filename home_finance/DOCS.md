@@ -72,7 +72,13 @@ If the balance is different from the one in your bank, or if the app cannot calc
 3. To filter, open **Filtrar**, select an account, a period and a category, then select **Ver**.
 4. To save the list, select **Descargar en CSV**.
 
-The totals are for what you select. Transfers have their own figure, because they are not spending or income. Withdrawn cash counts as spending when you withdraw it. A refund makes the spending smaller.
+The totals are for what you select. A transfer counts as spending when it goes out and as income when it comes in. Withdrawn cash counts as spending when you withdraw it. A refund makes the spending smaller.
+
+### Choose what counts
+
+Open a transaction and select **No contar** to leave it out of your spending and income. To count it again, open it and select **Contar como gasto** or **Contar como ingreso**. To do this for every transaction with the same name, change the category to **No cuenta** and leave **Usarla siempre** selected.
+
+The app leaves out the purchase and sale of investments on its own. You can count them in the same way.
 
 ## Categories and rules
 
@@ -82,7 +88,7 @@ To change several transactions, select **Cambiar varios** below the list in **Mo
 
 To add a rule for some words of the bank text, go to **Más → Reglas**. The newest rule wins. A rule never changes a transaction that you changed by hand.
 
-When the same amount leaves one account and enters another within 5 days, **Movimientos** shows a possible transfer. Open it to accept or refuse each pair.
+When the same amount leaves one account and enters another within 5 days, **Movimientos** shows a possible transfer. Until you answer, it counts as spending in one account and as income in the other. If both accounts are yours, answer **Sí** to leave the pair out of your totals.
 
 ## Data and backups
 

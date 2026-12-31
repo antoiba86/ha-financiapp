@@ -27,7 +27,7 @@ from app.merchants import identify
         ("Adeudo de cuotas | N 2031003 Club falso      CPVR", "Club Falso", None),
         ("Transferencia realizada | Persona Falsa", "Persona Falsa", None),
         ("Transferencia recibida | GAS POWER20310000001", "Gas & Power", "utilities"),
-        ("Transferencia realizada | TRASPASO ENTRE CUENTAS", "Traspaso entre cuentas", "transfer"),
+        ("Transferencia realizada | TRASPASO ENTRE CUENTAS", "Traspaso entre cuentas", None),
         ("Transferencia recibida", "Transferencia", None),
         ("Abono por transferencia a su favor | LIQ. OP. N    001", "Transferencia", None),
         ("Abono por transferencia a su favor | Transferencia recibida", "Transferencia", None),

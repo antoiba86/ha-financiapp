@@ -10,6 +10,8 @@
   from the first one. If an earlier extract is missing, it asks you for the balance.
 - **Cash counts as spending.** The cash that you withdraw is now in your spending, as **Efectivo
   sacado**. This also changes the figures of the earlier months.
+- **Choose what counts.** A transfer now counts as spending when it goes out and as income when it
+  comes in. Open a transaction and select **No contar** to leave it out of your totals.
 
 ## 0.6.0
 

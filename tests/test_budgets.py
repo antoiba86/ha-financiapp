@@ -138,7 +138,7 @@ def test_home_shows_what_is_left(client, database):
     add(database, "2031-03-02", -5000, "Mercadona")
     add(database, "2031-03-03", 1000, "Mercadona")
     add(database, "2031-03-04", -9900, "Restaurante falso")
-    add(database, "2031-03-05", -7000, "Transferencia realizada | Traspaso entre cuentas")
+    add(database, "2031-03-05", -7000, "Ret. efectivo a debito")
     add(database, "2031-02-05", -2500, "Mercadona")
     page = home(client)
     assert card(page) is None and "Poner presupuestos</a>" in page

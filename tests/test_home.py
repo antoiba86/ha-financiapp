@@ -108,6 +108,8 @@ def test_the_month(client, database):
     add(database, "2031-03-05", 200000, "Abono de nómina")
     add(database, "2031-03-06", -6000, "Ret. efectivo a debito")
     add(database, "2031-03-07", -9000, "Transferencia realizada | Traspaso entre cuentas")
+    assert hero(home(client)) == "200,00 €"
+    client.post("/transactions/6", data={"target": "transfer"})
     page = home(client)
     assert heading(page) == "Marzo 2031"
     assert hero(page) == "110,00 €"

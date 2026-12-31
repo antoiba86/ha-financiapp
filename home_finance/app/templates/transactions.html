@@ -48,9 +48,9 @@
     <dt>Ingresos</dt><dd>{{ totals.income_cents|money }}</dd>
     <dt>Gastos</dt><dd>{{ totals.spending_cents|money }}</dd>
     {% if totals.cash_cents %}<dt>De ellos, efectivo sacado</dt><dd>{{ totals.cash_cents|money }}</dd>{% endif %}
-    {% if totals.transfer_count %}<dt>Traspasos</dt><dd>{{ totals.transfer_cents|money }}</dd>{% endif %}
+    {% if totals.transfer_count %}<dt>No cuentan</dt><dd>{{ totals.transfer_cents|money }}</dd>{% endif %}
   </dl>
-  {% if totals.transfer_count %}<p class="muted">Los traspasos no cuentan como gastos ni ingresos.</p>{% endif %}
+  {% if totals.transfer_count %}<p class="muted">Para contar un movimiento o no, ábrelo.</p>{% endif %}
 </section>
 <section class="card">
   {% if rows %}

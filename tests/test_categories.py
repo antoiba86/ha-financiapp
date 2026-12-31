@@ -101,7 +101,7 @@ def test_a_rule_changes_all_except_what_the_user_chose(client, database):
     # A rule wins over the earlier choice.
     assert state(database, add(database, "Adeudo banco falso | N 3")) == ("transfer", None, "rule")
     page = text(client.get("/rules"))
-    assert "<strong>Banco FALSO</strong><small>Contiene estas palabras · Traspaso</small>" in page
+    assert "<strong>Banco FALSO</strong><small>Contiene estas palabras · No cuenta</small>" in page
 
 
 def test_a_rule_reads_the_text_of_the_bank_and_the_newest_wins(client, database):
@@ -218,24 +218,51 @@ def test_refunds_transfers_and_cash_in_the_totals(client, database):
         "Ingresos": "1.003,00 €",
         "Gastos": "-42,00 €",
     }
-    assert "no cuentan como gastos" not in page
+    assert "Para contar un movimiento o no" not in page
     add(database, "Ret. efectivo a debito", -6000)
-    assert "no cuentan como gastos" not in text(client.get("/transactions"))
-    add(database, "Transferencia realizada | Traspaso entre cuentas", -7000)
+    assert "Para contar un movimiento o no" not in text(client.get("/transactions"))
+    moved = add(database, "Transferencia realizada | Traspaso entre cuentas", -7000)
+    assert figures(text(client.get("/transactions")))["Gastos"] == "-172,00 €"
+    choose(client, moved, "transfer")
     page = text(client.get("/transactions"))
     assert figures(page) == {
         "Movimientos": "7",
         "Ingresos": "1.003,00 €",
         "Gastos": "-102,00 €",
         "De ellos, efectivo sacado": "-60,00 €",
-        "Traspasos": "-70,00 €",
+        "No cuentan": "-70,00 €",
     }
-    assert "Los traspasos no cuentan como gastos ni ingresos." in page
+    assert "Para contar un movimiento o no, ábrelo." in page
     for category, count in (("1", 2), ("none", 2), ("cash", 1), ("transfer", 1), ("x", 7)):
         page = text(client.get(f"/transactions?category={category}"))
         assert figures(page)["Movimientos"] == str(count)
     page = text(client.get("/transactions?category=none"))
     assert '<option value="none" selected>Sin categoría</option>' in page
+
+
+@pytest.mark.parametrize(("cents", "kind"), [(-5000, "gasto"), (5000, "ingreso")])
+def test_a_transaction_can_count_or_not(client, database, cents, kind):
+    item = add(database, "Transferencia realizada | Traspaso entre cuentas", cents)
+    url = f"/transactions/{item}"
+    button = '<button class="secondary" name="target" value="{}">{}</button>'
+    page = text(client.get(url))
+    assert "<h2>Cuenta en tus totales</h2>" in page
+    assert button.format("transfer", "No contar") in page
+    client.post(url, data={"target": "transfer"})
+    assert state(database, item) == ("transfer", None, "user")
+    page = text(client.get(url))
+    assert "<h2>No cuenta en tus totales</h2>" in page
+    assert button.format("none", f"Contar como {kind}") in page
+    client.post(url, data={"target": "none"})
+    assert state(database, item) == ("normal", None, "user")
+
+
+def test_cash_is_chosen_with_the_expenses(client, database):
+    page = text(client.get(f"/transactions/{add(database, 'Ret. efectivo a debito')}"))
+    assert '<option value="cash" selected>Efectivo sacado</option> </optgroup>' in page
+    assert page.count('<option value="cash"') == 1
+    page = text(client.get("/rules"))
+    assert '<optgroup label="Ni gasto ni ingreso"> <option value="transfer">No cuenta<' in page
 
 
 def pair_ids(connection):
@@ -378,6 +405,36 @@ def test_an_update_classifies_the_stored_transactions(tmp_path):
     row = connection.execute("SELECT merchant, raw_description FROM transactions").fetchone()
     assert tuple(row) == ("Mercadona", "Mercadona 12345")
     assert state(connection, 1) == ("normal", GROCERIES, "bank")
+    connection.close()
+
+
+def test_version_6_counts_the_transfers_that_the_app_left_out(tmp_path):
+    path = tmp_path / "finance.db"
+    db.migrate(path, db.MIGRATIONS[:5])
+    connection = db.connect(path)
+    connection.execute("INSERT INTO accounts (name, bank) VALUES ('A', 'A')")
+    connection.executemany(
+        "INSERT INTO transactions (account_id, booked_on, amount_cents, raw_description, "
+        "merchant, type, category_source, bank_type) "
+        "VALUES (1, '2031-01-01', 1, 'x', 'X', ?, ?, ?)",
+        [
+            ("transfer", "bank", None),
+            ("transfer", "user", None),
+            ("transfer", "rule", None),
+            ("transfer", "bank", "BUY"),
+            ("cash", "bank", None),
+        ],
+    )
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    assert [state(connection, number)[::2] for number in range(1, 6)] == [
+        ("normal", None),
+        ("transfer", "user"),
+        ("transfer", "rule"),
+        ("transfer", "bank"),
+        ("cash", "bank"),
+    ]
     connection.close()
 
 

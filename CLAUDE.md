@@ -84,7 +84,7 @@ tests/
 - Parse both `1.234,56` and `1,234.56`. If a file is ambiguous, ask in the import preview.
 - Never change the original bank description. Store a cleaned version separately.
 - Every import is a batch that can be undone completely.
-- Transfers between my own accounts, and money moved to investments, are type `transfer` and do not count as spending or income. Investment tracking is out of scope: another app does it.
+- Money that goes out counts as spending and money that comes in as income, also in a transfer. I can mark any transaction as not counted (type `transfer`). On its own, the app marks only the purchase and sale of investments. Investment tracking is out of scope: another app does it.
 - A refund reduces spending in its category; it is not income. Categories have a kind (income or expense): money received in an expense category is a refund.
 - Interest, dividends and Trade Republic saveback are income.
 - Rules can mark a transaction as `transfer`. Matching pairs between my accounts are only suggested, never linked automatically.

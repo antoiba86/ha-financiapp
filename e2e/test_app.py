@@ -283,16 +283,25 @@ def test_categories_rules_and_transfers(app: Page):
 
     app.get_by_role("link", name="1 posible traspaso").click()
     check_layout(app, "posible traspaso")
-    app.get_by_role("button", name="Sí, es un traspaso").click()
+    app.get_by_role("button", name="Sí, no contarlo").click()
     expect(app.get_by_text("No hay posibles traspasos por revisar.")).to_be_visible()
     go_to(app, "Inicio")
     check_layout(app, "inicio con dos cuentas")
     go_to(app, "Movimientos")
     app.locator("summary", has_text="Filtrar").click()
-    app.locator("select[name=category]").select_option(label="Traspasos")
+    app.locator("select[name=category]").select_option(label="No cuentan")
     app.get_by_role("button", name="Ver").click()
     expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
     check_layout(app, "movimientos traspasos")
+    app.get_by_role("link", name="Envío a Ahorro").click()
+    check_layout(app, "movimiento que no cuenta")
+    app.get_by_role("button", name="Contar como gasto").click()
+    # The list shows only what does not count.
+    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(1)
+    go_to(app, "Movimientos")
+    app.get_by_role("link", name="Envío a Ahorro").click()
+    app.get_by_role("button", name="No contar").click()
+    expect(app.get_by_role("link", name="No cuenta")).to_have_count(2)
 
     # Several transactions at once.
     go_to(app, "Movimientos")
