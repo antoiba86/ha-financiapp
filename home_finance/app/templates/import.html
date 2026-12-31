@@ -27,7 +27,7 @@
   <h2>Pendientes</h2>
   <ul class="list links">
     {% for draft in drafts %}
-    <li><a href="{{ url_for('import_preview', draft_id=draft.id) }}"><span><strong>{{ draft.account }}</strong><small>{{ draft.filename }}</small><small{% if draft.status == 'reading' %} data-poll="{{ url_for('import_status', draft_id=draft.id) }}"{% endif %}>{{ draft_label(draft) }}</small></span></a></li>
+    <li><a href="{{ url_for('import_preview', draft_id=draft.id) }}"><span><strong>{{ draft.account or 'Sin cuenta' }}</strong><small>{{ draft.filename }}</small><small{% if draft.status == 'reading' %} data-poll="{{ url_for('import_status', draft_id=draft.id) }}"{% endif %}>{{ draft_label(draft) }}</small></span></a></li>
     {% endfor %}
   </ul>
 </section>

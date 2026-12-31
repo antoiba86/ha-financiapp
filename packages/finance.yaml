@@ -1,0 +1,12 @@
+# Home Assistant settings for Home Finance that the interface cannot store.
+# Add intake_token to secrets.yaml, with the same value as in the options of the app.
+rest_command:
+  finance_intake_extract:
+    # The host name of an app is the id of its repository and its own name.
+    url: "http://a5e7126a-home-finance:8099/api/intake/extract"
+    method: post
+    content_type: "application/json"
+    headers:
+      X-Intake-Token: !secret intake_token
+    payload: "{{ {'filename': filename, 'content': content} | to_json }}"
+    timeout: 30

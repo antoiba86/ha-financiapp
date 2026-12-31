@@ -189,6 +189,30 @@ MIGRATIONS = [
     CREATE INDEX transactions_by_bank_merchant ON transactions (bank_merchant);
     CREATE INDEX transactions_by_name_rule ON transactions (name_rule_id);
     """,
+    """
+    -- A file from an automation waits without an account. SQLite cannot remove NOT NULL from a
+    -- column, so this makes the table again. Its counter stays, so an id is never used twice.
+    ALTER TABLE import_drafts RENAME TO old_drafts;
+    CREATE TABLE import_drafts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER REFERENCES accounts (id) ON DELETE CASCADE,
+        filename TEXT NOT NULL,
+        data BLOB NOT NULL,
+        layout TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        status TEXT NOT NULL DEFAULT 'reading',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        content TEXT,
+        error TEXT
+    ) STRICT;
+    INSERT INTO import_drafts (id, account_id, filename, data, layout, created_at, status,
+        attempts, content, error)
+        SELECT id, account_id, filename, data, layout, created_at, status, attempts, content, error
+        FROM old_drafts;
+    DELETE FROM sqlite_sequence WHERE name = 'import_drafts';
+    UPDATE sqlite_sequence SET name = 'import_drafts' WHERE name = 'old_drafts';
+    DROP TABLE old_drafts;
+    """,
 ]
 
 

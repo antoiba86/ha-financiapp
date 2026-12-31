@@ -1,0 +1,25 @@
+{% set section = 'import' %}
+{% extends 'base.html' %}
+{% block title %}Elegir la cuenta · Finanzas{% endblock %}
+{% block content %}
+<h1>Elegir la cuenta</h1>
+<section class="card">
+  <h2>{{ draft.filename }}</h2>
+  <p>Este archivo ha llegado solo y no está claro de qué cuenta es. Verás los movimientos antes de guardarlos.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if accounts %}
+  <form id="choose" method="post" action="{{ url_for('save_account', draft_id=draft.id) }}">
+    <label>Cuenta
+      <select name="account" required>
+        <option value="">Elige una cuenta</option>
+        {% for account in accounts %}<option value="{{ account.id }}">{{ account.name }} ({{ account.bank }})</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+  {% endif %}
+  <div class="actions">
+    {% if accounts %}<button form="choose">Revisar</button>{% else %}<a class="button" href="{{ url_for('accounts') }}">Añadir una cuenta</a>{% endif %}
+    <form method="post" action="{{ url_for('cancel_import', draft_id=draft.id) }}"><button class="secondary">Descartar</button></form>
+  </div>
+</section>
+{% endblock %}

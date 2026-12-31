@@ -16,7 +16,8 @@ from .importers.duplicates import Stored, find_duplicates
 from .importers.extract import Extract, ExtractRow, Layout, RowError, layout_signature
 from .importers.readers import Table
 
-DRAFT_LIFETIME = "-1 day"
+# A file from an automation can wait for days until the user sees it.
+DRAFT_LIFETIME = "-30 days"
 
 
 @dataclass(frozen=True)
@@ -34,8 +35,8 @@ class Plan:
         return hashlib.sha256(repr(self).encode()).hexdigest()
 
 
-def make_plan(connection: sqlite3.Connection, account_id: int, extract: Extract) -> Plan:
-    stored = [
+def stored_transactions(connection: sqlite3.Connection, account_id: int) -> list[Stored]:
+    return [
         Stored(
             id=row["id"],
             booked_on=date.fromisoformat(row["booked_on"]),
@@ -50,7 +51,10 @@ def make_plan(connection: sqlite3.Connection, account_id: int, extract: Extract)
             (account_id,),
         )
     ]
-    matches = find_duplicates(extract.rows, stored)
+
+
+def make_plan(connection: sqlite3.Connection, account_id: int, extract: Extract) -> Plan:
+    matches = find_duplicates(extract.rows, stored_transactions(connection, account_id))
     return Plan(
         new=[row for row in extract.rows if row.line not in matches],
         duplicates=[row for row in extract.rows if row.line in matches],
@@ -60,13 +64,20 @@ def make_plan(connection: sqlite3.Connection, account_id: int, extract: Extract)
 
 
 def create_draft(
-    connection: sqlite3.Connection, account_id: int, filename: str, data: bytes
+    connection: sqlite3.Connection, account_id: int | None, filename: str, data: bytes
 ) -> int:
-    """Store a file for the import reader."""
+    """Store a file for the import reader. Without an account, the reader finds it."""
     connection.execute(
         "DELETE FROM import_drafts WHERE julianday(created_at) < julianday('now', ?)",
         (DRAFT_LIFETIME,),
     )
+    if account_id is None:
+        # An automation can send the same file again before the user reviews it.
+        connection.execute(
+            "DELETE FROM import_drafts WHERE account_id IS NULL AND status != 'reading' "
+            "AND data = ?",
+            (data,),
+        )
     cursor = connection.execute(
         "INSERT INTO import_drafts (account_id, filename, data) VALUES (?, ?, ?)",
         (account_id, filename, data),
@@ -77,7 +88,7 @@ def create_draft(
 
 def next_unread_draft(connection: sqlite3.Connection) -> sqlite3.Row | None:
     draft: sqlite3.Row | None = connection.execute(
-        "SELECT id, account_id, data, layout, attempts FROM import_drafts "
+        "SELECT id, account_id, filename, data, layout, attempts FROM import_drafts "
         "WHERE status = 'reading' ORDER BY id LIMIT 1"
     ).fetchone()
     return draft
@@ -106,7 +117,7 @@ def list_drafts(connection: sqlite3.Connection) -> list[sqlite3.Row]:
     """Return the files that wait for the user or for the import reader."""
     return connection.execute(
         "SELECT draft.id, filename, status, attempts, layout, accounts.name AS account "
-        "FROM import_drafts AS draft JOIN accounts ON accounts.id = account_id "
+        "FROM import_drafts AS draft LEFT JOIN accounts ON accounts.id = account_id "
         "ORDER BY draft.id DESC"
     ).fetchall()
 
@@ -126,6 +137,8 @@ def draft_label(draft: sqlite3.Row, progress: tuple[int, int] | None = None) -> 
         return f"Leyendo el archivo… {percent(progress)} % · fila {row} de {rows}"
     if draft["status"] == "failed":
         return "No se ha podido leer"
+    if draft["account"] is None:
+        return "Falta la cuenta"
     return "Listo para revisar" if draft["layout"] else "Faltan las columnas"
 
 

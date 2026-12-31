@@ -43,3 +43,7 @@ docker build -q --platform "$platform" --build-arg "BUILD_VERSION=$version" \
   --build-arg "BUILD_ARCH=$arch" -t "$name" home_finance >/dev/null
 docker network create --subnet 172.30.32.0/23 "$name" >/dev/null
 docker volume create "$name" >/dev/null
+# Home Assistant writes the options in this file.
+intake_token=invented-token-for-the-tests
+docker run --rm --platform "$platform" -v "$name:/data" --entrypoint sh "$name" \
+  -c "echo '{\"intake_token\": \"$intake_token\"}' > /data/options.json"

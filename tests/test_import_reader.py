@@ -160,7 +160,7 @@ def test_a_restart_reads_the_waiting_files(tmp_path, attempts, status, error):
 
 
 def test_progress_is_hidden_when_the_count_is_wrong(tmp_path):
-    reader = ImportReader(tmp_path / "finance.db")
+    reader = ImportReader(tmp_path / "finance.db", tmp_path)
     reader._progress = (1, 4, 3)
     assert reader.progress(1) is None
     reader._progress = (1, 3, 3)

@@ -6,15 +6,16 @@ from pathlib import Path
 
 from flask import Flask, Response, abort, g, render_template, request
 
-from . import account_routes, budget_routes, category_routes, db, import_routes
+from . import account_routes, budget_routes, category_routes, db, import_routes, intake_routes
 from .categorise import classify_new
 from .context import get_db
 from .dates import format_date, format_month
 from .import_reader import ImportReader
 from .importers.extract import LayoutError, detect_layout, parse_extract
 from .importers.readers import ReadError, read_table
-from .ingress import INGRESS_IP, IngressPrefix
+from .ingress import INGRESS_IP, IngressPrefix, is_internal
 from .money import format_amount
+from .options import read_intake_token
 from .version import app_version, build_id
 
 PORT = 8099
@@ -31,7 +32,9 @@ ERROR_MESSAGES = {
 }
 
 
-def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
+def create_app(
+    data_dir: Path, allowed_ip: str | None = INGRESS_IP, intake_token: str | None = None
+) -> Flask:
     """Build the app. Only dev.py and the tests pass allowed_ip=None."""
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -44,6 +47,7 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     app = Flask(__name__)
     app.config["DATABASE"] = database
     app.config["FILES"] = files
+    app.config["INTAKE_TOKEN"] = intake_token
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
     # These routing redirects use absolute URLs, which are wrong behind ingress.
     app.url_map.strict_slashes = False
@@ -62,7 +66,9 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
 
     @app.before_request
     def check_request() -> None:
-        if allowed_ip is not None and request.remote_addr != allowed_ip:
+        # The intake is the one address for Home Assistant itself. It asks for a token.
+        intake = request.endpoint == "intake_extract" and is_internal(request.remote_addr)
+        if allowed_ip is not None and request.remote_addr != allowed_ip and not intake:
             abort(403)
         # Forms are only accepted from the app's own pages.
         if request.method == "POST" and request.headers.get(
@@ -99,9 +105,10 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     account_routes.register(app)
     budget_routes.register(app)
     category_routes.register(app)
-    reader = ImportReader(database)
+    reader = ImportReader(database, files)
     app.extensions["import_reader"] = reader
     import_routes.register(app)
+    intake_routes.register(app)
     # A restart can leave files that nobody has read.
     reader.wake()
 
@@ -174,11 +181,11 @@ def main() -> None:
     from waitress import serve
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    app = create_app(DATA_DIR)
+    app = create_app(DATA_DIR, intake_token=read_intake_token(DATA_DIR / "options.json"))
     logging.info("Version %s, build %s, listening on port %s", app_version(), build_id(), PORT)
     serve(
         app,
-        host="0.0.0.0",  # noqa: S104 (only ingress is accepted, see check_request)
+        host="0.0.0.0",  # noqa: S104 (see check_request for who can enter)
         port=PORT,
         threads=4,
         ident=None,

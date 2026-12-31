@@ -1,6 +1,7 @@
 """Use the app as a person does, on a phone and on a desktop."""
 
 import re
+from base64 import b64encode
 from pathlib import Path
 
 import pytest
@@ -111,7 +112,10 @@ def test_read_a_bank_file(app: Page, filename, data, kind, errors):
 def go_to(page: Page, *links: str) -> None:
     page.get_by_role("navigation").get_by_role("link", name=links[0]).click()
     for link in links[1:]:
+        page.wait_for_load_state()
         page.get_by_role("link", name=link).click()
+    # The script of the page loads last. Before it, a change in a filter does nothing.
+    page.wait_for_load_state()
 
 
 def table_rows(page: Page, text: str = "") -> Locator:
@@ -454,6 +458,31 @@ def test_categories_rules_and_transfers(app: Page):
         item.locator("summary").click()
         item.get_by_role("button", name="Sí, eliminar").click()
         expect(item).to_have_count(0)
+
+
+def test_a_file_from_an_automation(app: Page):
+    add_account(app, "Cuenta A")
+    answer = app.request.post(
+        START + "api/intake/extract",
+        headers={"X-Intake-Token": "invented-token-for-the-tests"},
+        data={"filename": "enero.xlsx", "content": b64encode(bbva_xlsx()).decode()},
+    )
+    assert answer.json()["status"] == "needs_review"
+    go_to(app, "Importar")
+    check_layout(app, "archivo sin cuenta")
+    app.get_by_role("link", name="enero.xlsx").click()
+    expect_heading(app, "Elegir la cuenta")
+    check_layout(app)
+    app.get_by_label("Cuenta").select_option(label="Cuenta A (Banco falso)")
+    app.get_by_role("button", name="Revisar").click()
+    expect(app.get_by_role("heading", name="Cuenta A")).to_be_visible()
+    app.get_by_role("button", name="Cancelar").click()
+    expect(app.get_by_text("Sin cuenta")).to_have_count(0)
+    go_to(app, "Más", "Cuentas")
+    item = app.get_by_role("listitem").filter(has_text="Cuenta A")
+    item.locator("summary").click()
+    item.get_by_role("button", name="Sí, eliminar").click()
+    expect(item).to_have_count(0)
 
 
 def test_download(app: Page):

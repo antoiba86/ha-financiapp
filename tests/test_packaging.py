@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 
 from app.version import build_id
@@ -17,6 +18,26 @@ def test_packaging_rules():
         assert line in config.splitlines()
     assert "ports:" not in config and "host_network" not in config
     assert not (APP / "build.yaml").exists()
+
+
+def test_the_intake_is_off_by_default():
+    config = (APP / "config.yaml").read_text()
+    # The question mark lets the option stay empty, and "options" would give it a value.
+    assert 'schema:\n  intake_token: "password?"\n' in config
+    assert "\noptions:" not in config
+    for language in ("en", "es"):
+        text = (APP / "translations" / f"{language}.yaml").read_text()
+        assert text.startswith("configuration:\n  intake_token:\n    name: ")
+
+
+def test_home_assistant_calls_the_address_of_the_app():
+    command = (APP.parent / "packages" / "finance.yaml").read_text()
+    slug = "slug: home_finance" in (APP / "config.yaml").read_text()
+    repository = "https://github.com/antoiba86/ha-financiapp"
+    host = hashlib.sha1(repository.encode()).hexdigest()[:8]  # noqa: S324 (as Home Assistant does)
+    assert slug and f"http://{host}-home-finance:8099/api/intake/extract" in command
+    assert "rest_command.finance_intake_extract" in (APP / "DOCS.md").read_text()
+    assert "\n  finance_intake_extract:\n" in command
 
 
 def test_changelog_has_the_current_version():
