@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+
+- **Tickets.** **Más → Tickets** takes photos and PDFs of your purchases. Your own Ollama reads the shop,
+  the date, the total and each product. Write its address in the options of the app.
+- **Review.** The app checks that the products add up to the total. If something is wrong, the ticket
+  waits for you with its photo next to the data.
+- **Ollama can be off.** The tickets wait, and the app reads them when Ollama is back. A ticket does not
+  change your totals.
+
 ## 0.12.0
 
 - **Recurring charges.** **Más → Recurrentes** shows your subscriptions, bills and yearly payments, with

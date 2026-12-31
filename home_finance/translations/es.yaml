@@ -4,3 +4,12 @@ configuration:
     description: >-
       Un texto secreto de al menos 20 caracteres. Una automatización lo necesita para enviar un
       extracto a la aplicación. Déjalo vacío para no permitirlo.
+  ollama_url:
+    name: Dirección de Ollama
+    description: >-
+      El ordenador de tu red que lee los tickets, con su puerto 11434. Déjala vacía para escribir
+      los tickets a mano.
+  vision_model:
+    name: Modelo para los tickets
+    description: >-
+      Un modelo de Ollama que lee imágenes. Si está vacío, se usa qwen3-vl:8b-instruct.

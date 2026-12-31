@@ -250,7 +250,7 @@ def test_a_failed_save_leaves_nothing_behind(client, account, database, monkeypa
         raise OSError("disk full")
 
     path = upload(client, bbva_xlsx())
-    monkeypatch.setattr(imports, "_store_file", fail)
+    monkeypatch.setattr(imports, "store_file", fail)
     client.application.config["PROPAGATE_EXCEPTIONS"] = False
     assert confirm(client, path).status_code == 500
     assert count(database, "transactions") == count(database, "import_batches") == 0

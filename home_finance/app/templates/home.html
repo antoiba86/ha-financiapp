@@ -93,11 +93,12 @@
   {% endif %}
 </section>
 
-{% if drafts or suggested or uncategorised or rises %}
+{% if drafts or suggested or uncategorised or rises or tickets %}
 <section class="card">
   <h2>Por revisar</h2>
   <ul class="list links">
     {% if drafts %}<li><a href="{{ url_for('import_file') }}"><span>{{ plural(drafts, 'archivo pendiente', 'archivos pendientes') }}</span></a></li>{% endif %}
+    {% if tickets %}<li><a href="{{ url_for('tickets') }}"><span>{{ plural(tickets, 'ticket', 'tickets') }} por revisar</span></a></li>{% endif %}
     {% if suggested %}<li><a href="{{ url_for('transfers') }}"><span>{{ plural(suggested, 'posible traspaso', 'posibles traspasos') }}</span></a></li>{% endif %}
     {% if uncategorised %}<li><a href="{{ url_for('transactions', month=period, category='none') }}"><span>{{ plural(uncategorised, 'movimiento', 'movimientos') }} sin categoría</span></a></li>{% endif %}
     {% if rises %}<li><a href="{{ url_for('recurring') }}"><span>{{ plural(rises|length, 'cargo ha subido', 'cargos han subido') }} de precio</span></a></li>{% endif %}

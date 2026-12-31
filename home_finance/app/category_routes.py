@@ -29,6 +29,7 @@ from .reports import (
     spending_by_month,
 )
 from .settings import month_rule
+from .tickets.store import count_to_review
 from .transactions import (
     PAGE_SIZE,
     SPECIAL_CATEGORIES,
@@ -209,6 +210,7 @@ def home() -> str | Response:
         suggested=len(categorise.suggest_transfers(connection)),
         uncategorised=add_up(connection, replace(filters, category="none")).count,
         drafts=len(imports.list_drafts(connection)),
+        tickets=count_to_review(connection),
         upcoming=list_upcoming(charges, today)[:NEXT_CHARGES] if period == this_month else [],
         rises=list_rises(charges, today),
     )

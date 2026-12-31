@@ -14,6 +14,7 @@ from . import (
     import_routes,
     intake_routes,
     recurring_routes,
+    ticket_routes,
 )
 from .categorise import classify_new
 from .context import get_db
@@ -23,7 +24,8 @@ from .importers.extract import LayoutError, detect_layout, parse_extract
 from .importers.readers import ReadError, read_table
 from .ingress import INGRESS_IP, IngressPrefix, is_internal
 from .money import format_amount
-from .options import read_intake_token
+from .options import Options, read_options
+from .tickets.queue import Reader, TicketReader
 from .version import app_version, build_id
 
 PORT = 8099
@@ -41,7 +43,10 @@ ERROR_MESSAGES = {
 
 
 def create_app(
-    data_dir: Path, allowed_ip: str | None = INGRESS_IP, intake_token: str | None = None
+    data_dir: Path,
+    allowed_ip: str | None = INGRESS_IP,
+    intake_token: str | None = None,
+    model: Reader | None = None,
 ) -> Flask:
     """Build the app. Only dev.py and the tests pass allowed_ip=None."""
     data_dir = Path(data_dir)
@@ -120,6 +125,10 @@ def create_app(
     intake_routes.register(app)
     # A restart can leave files that nobody has read.
     reader.wake()
+    ticket_reader = TicketReader(database, files, model)
+    app.extensions["ticket_reader"] = ticket_reader
+    ticket_routes.register(app)
+    ticket_reader.start()
 
     @app.get("/more")
     def more() -> str:
@@ -190,7 +199,8 @@ def main() -> None:
     from waitress import serve
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    app = create_app(DATA_DIR, intake_token=read_intake_token(DATA_DIR / "options.json"))
+    options: Options = read_options(DATA_DIR / "options.json")
+    app = create_app(DATA_DIR, intake_token=options.intake_token, model=options.model)
     logging.info("Version %s, build %s, listening on port %s", app_version(), build_id(), PORT)
     serve(
         app,

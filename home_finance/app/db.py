@@ -220,6 +220,43 @@ MIGRATIONS = [
     -- What the user bought, because the bank only names the shop.
     ALTER TABLE transactions ADD COLUMN product TEXT;
     """,
+    """
+    CREATE TABLE tickets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        file_sha256 TEXT NOT NULL UNIQUE,
+        file_kind TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'queued'
+            CHECK (status IN ('queued', 'processing', 'needs_review', 'confirmed', 'failed')),
+        -- Degrees to the right. NULL lets the app choose.
+        turn INTEGER CHECK (turn IN (0, 90, 180, 270)),
+        failures INTEGER NOT NULL DEFAULT 0,
+        interruptions INTEGER NOT NULL DEFAULT 0,
+        next_try_at TEXT,
+        error TEXT,
+        merchant TEXT,
+        purchased_on TEXT,
+        purchased_at TEXT,
+        total_cents INTEGER,
+        -- The bank charge. It is less than the total when points pay a part.
+        card_cents INTEGER,
+        payment_method TEXT CHECK (payment_method IN ('card', 'cash', 'other')),
+        model TEXT,
+        raw_json TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    ) STRICT;
+    CREATE TABLE ticket_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_id INTEGER NOT NULL REFERENCES tickets (id) ON DELETE CASCADE,
+        raw_name TEXT NOT NULL,
+        name TEXT NOT NULL,
+        -- Thousandths, because a weight has three decimals.
+        quantity_milli INTEGER,
+        unit TEXT CHECK (unit IN ('ud', 'kg', 'l')),
+        unit_price_cents INTEGER,
+        total_cents INTEGER
+    ) STRICT;
+    CREATE INDEX ticket_items_by_ticket ON ticket_items (ticket_id);
+    """,
 ]
 
 

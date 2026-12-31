@@ -176,6 +176,29 @@ If a charge is missing or does not repeat, open one of its transactions and chan
 
 To see only these transactions, select **Solo recurrentes** in **Movimientos**.
 
+## Add your tickets
+
+A computer on your home network with [Ollama](https://ollama.com) reads the tickets. Nothing leaves your home.
+
+1. On that computer, let Ollama accept connections from your network and download a model that reads images: `ollama pull qwen3-vl:8b-instruct`.
+2. In Home Assistant, open the options of the app and write the address in **Ollama address**, with its port. Use the IP address of the computer: `http://IP_ADDRESS:11434`. To use another model, write its name in **Model for tickets**.
+3. Restart the app.
+4. Open **Más → Tickets**, take a photo or select your files, then select **Añadir**.
+
+Photograph one ticket at a time, flat and complete. Remove other tickets from behind it, because the model can read their prices.
+
+The model can make mistakes, so the app checks each ticket:
+
+- The shop and the total are there.
+- The date is in the last year.
+- The products add up to the total.
+
+If one of these is wrong, the ticket waits in **Por revisar**. Open it to correct the data, then select **Guardar el ticket**. For a photo on its side, **Girar y leer** turns it and reads it again.
+
+If you paid a part with points, **Pagado con tarjeta** is the amount of the bank charge. Tickets do not change your totals.
+
+If Ollama is off, the tickets wait in **En cola**. The app tries again after 1 minute, and later every 30 minutes at most.
+
 ## Categories and rules
 
 To change a category, open the transaction, select the category and select **Guardar**. To use it for every transaction of that shop, leave **Usarla siempre** selected. This adds a rule.
