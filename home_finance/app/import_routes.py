@@ -1,18 +1,16 @@
 """Pages to import an extract: upload, columns, preview, confirm and undo."""
 
 import sqlite3
-from collections.abc import Callable
 from datetime import date
-from pathlib import Path
 
 from flask import Flask, abort, redirect, render_template, request, url_for
 from openpyxl.utils import get_column_letter
 from werkzeug.wrappers import Response
 
 from . import imports
+from .context import get_db, get_files, get_reader
 from .dates import DATE_FORMATS
 from .db import transaction
-from .import_reader import ImportReader
 from .importers.columns import guess_columns, header_choices, is_complete, short_text
 from .importers.extract import (
     AmbiguousAmountsError,
@@ -66,236 +64,248 @@ MARK_LABELS = {",": "Coma: 1.234,56", ".": "Punto: 1,234.56"}
 Page = str | tuple[str, int] | Response
 
 
-def register(
-    app: Flask, get_db: Callable[[], sqlite3.Connection], files: Path, reader: ImportReader
-) -> None:
-    def import_page(error: str | None = None, account_id: int | None = None) -> str:
-        accounts = get_db().execute("SELECT id, name, bank FROM accounts ORDER BY name").fetchall()
-        return render_template(
-            "import.html",
-            accounts=accounts,
-            drafts=imports.list_drafts(get_db()),
-            draft_label=lambda draft: imports.draft_label(draft, reader.progress(draft["id"])),
-            batches=imports.list_batches(get_db()),
-            error=error,
-            account_id=account_id,
+def register(app: Flask) -> None:
+    app.get("/import")(import_file)
+    app.post("/import")(upload_extract)
+    app.get("/import/<int:draft_id>")(import_preview)
+    app.get("/import/<int:draft_id>/status")(import_status)
+    app.get("/import/<int:draft_id>/columns")(import_columns)
+    app.post("/import/<int:draft_id>/columns")(save_columns)
+    app.post("/import/<int:draft_id>/confirm")(confirm_import)
+    app.post("/import/<int:draft_id>/cancel")(cancel_import)
+    app.get("/imports/<int:batch_id>")(import_detail)
+    app.post("/imports/<int:batch_id>/undo")(undo_import)
+
+
+def import_page(error: str | None = None, account_id: int | None = None) -> str:
+    accounts = get_db().execute("SELECT id, name, bank FROM accounts ORDER BY name").fetchall()
+    return render_template(
+        "import.html",
+        accounts=accounts,
+        drafts=imports.list_drafts(get_db()),
+        draft_label=lambda draft: imports.draft_label(draft, get_reader().progress(draft["id"])),
+        batches=imports.list_batches(get_db()),
+        error=error,
+        account_id=account_id,
+    )
+
+
+def find_draft(draft_id: int) -> sqlite3.Row | None:
+    """Return None when the draft was confirmed or cancelled, for example on another tab."""
+    draft: sqlite3.Row | None = (
+        get_db()
+        .execute(
+            "SELECT draft.id, account_id, filename, status, attempts, error, content, layout, "
+            "accounts.name AS account, accounts.currency FROM import_drafts AS draft "
+            "JOIN accounts ON accounts.id = account_id WHERE draft.id = ?",
+            (draft_id,),
         )
+        .fetchone()
+    )
+    return draft
 
-    def find_draft(draft_id: int) -> sqlite3.Row | None:
-        """Return None when the draft was confirmed or cancelled, for example on another tab."""
-        draft: sqlite3.Row | None = (
-            get_db()
-            .execute(
-                "SELECT draft.id, account_id, filename, status, attempts, error, content, layout, "
-                "accounts.name AS account, accounts.currency FROM import_drafts AS draft "
-                "JOIN accounts ON accounts.id = account_id WHERE draft.id = ?",
-                (draft_id,),
-            )
-            .fetchone()
-        )
-        return draft
 
-    def open_draft(draft_id: int) -> sqlite3.Row | Response:
-        """Return a draft that was read, or the way to the page that says what happens."""
-        draft = find_draft(draft_id)
-        if draft is None:
-            return redirect(url_for("import_file"), 303)
-        if draft["status"] != "ready":
-            return redirect(url_for("import_preview", draft_id=draft_id), 303)
-        return draft
-
-    def preview_page(
-        draft: sqlite3.Row, table: Table, layout: Layout, error: str | None = None
-    ) -> str:
-        extract = parse_extract(table, layout, draft["currency"])
-        plan = imports.make_plan(get_db(), draft["account_id"], extract)
-        return render_template(
-            "import_preview.html",
-            draft=draft,
-            plan=plan,
-            shown=SHOWN_ROWS,
-            shown_duplicates=SHOWN_DUPLICATES,
-            error=error,
-            dates=_date_range(extract),
-            fees=sum(row.fee_cents for row in extract.rows),
-            other_account=imports.other_account_with_format(
-                get_db(), draft["account_id"], layout_signature(table, layout)
-            ),
-        )
-
-    def columns_page(draft: sqlite3.Row, table: Table, error: str | None = None) -> str:
-        choices = header_choices(table.rows)
-        saved = imports.load_layout(draft["layout"]) if draft["layout"] else None
-        header_row = request.values.get("header", type=int)
-        if header_row not in choices:
-            header_row = saved.header_row if saved else _best_header(table, choices)
-        if saved and saved.header_row == header_row:
-            columns, date_format = saved.columns, saved.date_format
-            mark: str | None = saved.decimal_mark
-        else:
-            columns = guess_columns(table.rows[header_row])
-            marks = amount_marks(table, header_row, columns)
-            date_format = guess_date_format(table, header_row, columns)
-            mark = marks[0] if len(marks) == 1 else None
-        chosen = {role: str(index) for role, index in columns.items()}
-        if request.method == "POST":
-            chosen = {role: request.form.get(role, "") for role in MAIN_ROLES | OTHER_ROLES}
-            date_format = request.form.get("date_format", date_format)
-            mark = request.form.get("decimal_mark")
-        return render_template(
-            "import_columns.html",
-            draft=draft,
-            error=error,
-            headers=choices,
-            header_row=header_row,
-            options=_column_options(table, header_row),
-            chosen=chosen,
-            main_roles=MAIN_ROLES,
-            other_roles=OTHER_ROLES,
-            date_format=date_format,
-            date_labels=DATE_LABELS,
-            mark=mark,
-            mark_labels=MARK_LABELS,
-        )
-
-    @app.get("/import")
-    def import_file() -> str:
-        return import_page(account_id=request.args.get("account", type=int))
-
-    @app.post("/import")
-    def upload_extract() -> Page:
-        account_id = request.form.get("account", type=int)
-        account = get_db().execute("SELECT id FROM accounts WHERE id = ?", (account_id,)).fetchone()
-        if account_id is None or account is None:
-            return import_page("Elige la cuenta del extracto."), 422
-        file = request.files.get("file")
-        if file is None or not file.filename:
-            return import_page("Elige un archivo.", account_id), 422
-        filename = file.filename[-MAX_FILENAME_LENGTH:]
-        draft_id = imports.create_draft(get_db(), account_id, filename, file.read())
-        reader.wake()
+def open_draft(draft_id: int) -> sqlite3.Row | Response:
+    """Return a draft that was read, or the way to the page that says what happens."""
+    draft = find_draft(draft_id)
+    if draft is None:
+        return redirect(url_for("import_file"), 303)
+    if draft["status"] != "ready":
         return redirect(url_for("import_preview", draft_id=draft_id), 303)
+    return draft
 
-    @app.get("/import/<int:draft_id>")
-    def import_preview(draft_id: int) -> Page:
-        draft = find_draft(draft_id)
-        if draft is None:
-            return redirect(url_for("import_file"), 303)
-        if draft["status"] != "ready":
-            progress = reader.progress(draft_id)
-            return render_template(
-                "import_reading.html",
-                draft=draft,
-                label=imports.draft_label(draft, progress),
-                percent=progress and imports.percent(progress),
-            )
+
+def preview_page(draft: sqlite3.Row, table: Table, layout: Layout, error: str | None = None) -> str:
+    extract = parse_extract(table, layout, draft["currency"])
+    plan = imports.make_plan(get_db(), draft["account_id"], extract)
+    return render_template(
+        "import_preview.html",
+        draft=draft,
+        plan=plan,
+        shown=SHOWN_ROWS,
+        shown_duplicates=SHOWN_DUPLICATES,
+        error=error,
+        dates=_date_range(extract),
+        fees=sum(row.fee_cents for row in extract.rows),
+        other_account=imports.other_account_with_format(
+            get_db(), draft["account_id"], layout_signature(table, layout)
+        ),
+    )
+
+
+def columns_page(draft: sqlite3.Row, table: Table, error: str | None = None) -> str:
+    choices = header_choices(table.rows)
+    saved = imports.load_layout(draft["layout"]) if draft["layout"] else None
+    header_row = request.values.get("header", type=int)
+    if header_row not in choices:
+        header_row = saved.header_row if saved else _best_header(table, choices)
+    if saved and saved.header_row == header_row:
+        columns, date_format = saved.columns, saved.date_format
+        mark: str | None = saved.decimal_mark
+    else:
+        columns = guess_columns(table.rows[header_row])
+        marks = amount_marks(table, header_row, columns)
+        date_format = guess_date_format(table, header_row, columns)
+        mark = marks[0] if len(marks) == 1 else None
+    chosen = {role: str(index) for role, index in columns.items()}
+    if request.method == "POST":
+        chosen = {role: request.form.get(role, "") for role in MAIN_ROLES | OTHER_ROLES}
+        date_format = request.form.get("date_format", date_format)
+        mark = request.form.get("decimal_mark")
+    return render_template(
+        "import_columns.html",
+        draft=draft,
+        error=error,
+        headers=choices,
+        header_row=header_row,
+        options=_column_options(table, header_row),
+        chosen=chosen,
+        main_roles=MAIN_ROLES,
+        other_roles=OTHER_ROLES,
+        date_format=date_format,
+        date_labels=DATE_LABELS,
+        mark=mark,
+        mark_labels=MARK_LABELS,
+    )
+
+
+def import_file() -> str:
+    return import_page(account_id=request.args.get("account", type=int))
+
+
+def upload_extract() -> Page:
+    account_id = request.form.get("account", type=int)
+    account = get_db().execute("SELECT id FROM accounts WHERE id = ?", (account_id,)).fetchone()
+    if account_id is None or account is None:
+        return import_page("Elige la cuenta del extracto."), 422
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        return import_page("Elige un archivo.", account_id), 422
+    filename = file.filename[-MAX_FILENAME_LENGTH:]
+    draft_id = imports.create_draft(get_db(), account_id, filename, file.read())
+    get_reader().wake()
+    return redirect(url_for("import_preview", draft_id=draft_id), 303)
+
+
+def import_preview(draft_id: int) -> Page:
+    draft = find_draft(draft_id)
+    if draft is None:
+        return redirect(url_for("import_file"), 303)
+    if draft["status"] != "ready":
+        progress = get_reader().progress(draft_id)
+        return render_template(
+            "import_reading.html",
+            draft=draft,
+            label=imports.draft_label(draft, progress),
+            percent=progress and imports.percent(progress),
+        )
+    if not draft["layout"]:
+        return redirect(url_for("import_columns", draft_id=draft_id), 303)
+    table = Table.load(draft["content"])
+    return preview_page(draft, table, imports.load_layout(draft["layout"]))
+
+
+def import_status(draft_id: int) -> dict[str, bool | str | int | None]:
+    draft = (
+        get_db()
+        .execute("SELECT status, attempts, layout FROM import_drafts WHERE id = ?", (draft_id,))
+        .fetchone()
+    )
+    if draft is None:
+        return {"reading": False, "label": "Ya no está pendiente", "percent": None}
+    progress = get_reader().progress(draft_id)
+    return {
+        "reading": draft["status"] == "reading",
+        "label": imports.draft_label(draft, progress),
+        "percent": progress and imports.percent(progress),
+    }
+
+
+def import_columns(draft_id: int) -> Page:
+    draft = open_draft(draft_id)
+    if isinstance(draft, Response):
+        return draft
+    table = Table.load(draft["content"])
+    error = None
+    if not draft["layout"] and "header" not in request.args:
+        try:
+            detect_layout(table)
+        except AmbiguousAmountsError as problem:
+            error = str(problem)
+        except LayoutError:
+            error = "No reconocemos este archivo. Indica qué hay en cada columna."
+    return columns_page(draft, table, error)
+
+
+def save_columns(draft_id: int) -> Page:
+    draft = open_draft(draft_id)
+    if isinstance(draft, Response):
+        return draft
+    table = Table.load(draft["content"])
+    try:
+        layout = _read_layout_form(table)
+    except LayoutError as error:
+        return columns_page(draft, table, str(error)), 422
+    get_db().execute(
+        "UPDATE import_drafts SET layout = ? WHERE id = ?",
+        (imports.dump_layout(layout), draft_id),
+    )
+    return redirect(url_for("import_preview", draft_id=draft_id), 303)
+
+
+def confirm_import(draft_id: int) -> Page:
+    with transaction(get_db()):
+        draft = open_draft(draft_id)
+        if isinstance(draft, Response):
+            return draft
         if not draft["layout"]:
             return redirect(url_for("import_columns", draft_id=draft_id), 303)
         table = Table.load(draft["content"])
-        return preview_page(draft, table, imports.load_layout(draft["layout"]))
+        layout = imports.load_layout(draft["layout"])
+        extract = parse_extract(table, layout, draft["currency"])
+        plan = imports.make_plan(get_db(), draft["account_id"], extract)
+        if request.form.get("plan") != plan.fingerprint:
+            message = "Algo ha cambiado desde que abriste esta página. Revísala otra vez."
+            return preview_page(draft, table, layout, message), 409
+        include = set(request.form.getlist("include", type=int)) & plan.matches.keys()
+        if not plan.new and not include:
+            message = "No hay nada que importar."
+            return preview_page(draft, table, layout, message), 422
+        batch_id = imports.save_import(get_db(), get_files(), draft, table, layout, plan, include)
+    return redirect(url_for("import_detail", batch_id=batch_id), 303)
 
-    @app.get("/import/<int:draft_id>/status")
-    def import_status(draft_id: int) -> dict[str, bool | str | int | None]:
-        draft = (
-            get_db()
-            .execute("SELECT status, attempts, layout FROM import_drafts WHERE id = ?", (draft_id,))
-            .fetchone()
+
+def cancel_import(draft_id: int) -> Response:
+    get_db().execute("DELETE FROM import_drafts WHERE id = ?", (draft_id,))
+    get_reader().cancel(draft_id)
+    return redirect(url_for("import_file"), 303)
+
+
+def import_detail(batch_id: int) -> str:
+    batches = imports.list_batches(get_db(), batch_id)
+    if not batches:
+        abort(404)
+    rows = (
+        get_db()
+        .execute(
+            "SELECT booked_on, amount_cents, raw_description, bank_name FROM transactions "
+            "WHERE batch_id = ? ORDER BY booked_on DESC, id LIMIT ?",
+            (batch_id, SHOWN_ROWS),
         )
-        if draft is None:
-            return {"reading": False, "label": "Ya no está pendiente", "percent": None}
-        progress = reader.progress(draft_id)
-        return {
-            "reading": draft["status"] == "reading",
-            "label": imports.draft_label(draft, progress),
-            "percent": progress and imports.percent(progress),
-        }
+        .fetchall()
+    )
+    return render_template(
+        "import_detail.html",
+        batch=batches[0],
+        rows=rows,
+        dependents=imports.dependent_batches(get_db(), batch_id),
+    )
 
-    @app.get("/import/<int:draft_id>/columns")
-    def import_columns(draft_id: int) -> Page:
-        draft = open_draft(draft_id)
-        if isinstance(draft, Response):
-            return draft
-        table = Table.load(draft["content"])
-        error = None
-        if not draft["layout"] and "header" not in request.args:
-            try:
-                detect_layout(table)
-            except AmbiguousAmountsError as problem:
-                error = str(problem)
-            except LayoutError:
-                error = "No reconocemos este archivo. Indica qué hay en cada columna."
-        return columns_page(draft, table, error)
 
-    @app.post("/import/<int:draft_id>/columns")
-    def save_columns(draft_id: int) -> Page:
-        draft = open_draft(draft_id)
-        if isinstance(draft, Response):
-            return draft
-        table = Table.load(draft["content"])
-        try:
-            layout = _read_layout_form(table)
-        except LayoutError as error:
-            return columns_page(draft, table, str(error)), 422
-        get_db().execute(
-            "UPDATE import_drafts SET layout = ? WHERE id = ?",
-            (imports.dump_layout(layout), draft_id),
-        )
-        return redirect(url_for("import_preview", draft_id=draft_id), 303)
-
-    @app.post("/import/<int:draft_id>/confirm")
-    def confirm_import(draft_id: int) -> Page:
-        with transaction(get_db()):
-            draft = open_draft(draft_id)
-            if isinstance(draft, Response):
-                return draft
-            if not draft["layout"]:
-                return redirect(url_for("import_columns", draft_id=draft_id), 303)
-            table = Table.load(draft["content"])
-            layout = imports.load_layout(draft["layout"])
-            extract = parse_extract(table, layout, draft["currency"])
-            plan = imports.make_plan(get_db(), draft["account_id"], extract)
-            if request.form.get("plan") != plan.fingerprint:
-                message = "Algo ha cambiado desde que abriste esta página. Revísala otra vez."
-                return preview_page(draft, table, layout, message), 409
-            include = set(request.form.getlist("include", type=int)) & plan.matches.keys()
-            if not plan.new and not include:
-                message = "No hay nada que importar."
-                return preview_page(draft, table, layout, message), 422
-            batch_id = imports.save_import(get_db(), files, draft, table, layout, plan, include)
-        return redirect(url_for("import_detail", batch_id=batch_id), 303)
-
-    @app.post("/import/<int:draft_id>/cancel")
-    def cancel_import(draft_id: int) -> Response:
-        get_db().execute("DELETE FROM import_drafts WHERE id = ?", (draft_id,))
-        reader.cancel(draft_id)
-        return redirect(url_for("import_file"), 303)
-
-    @app.get("/imports/<int:batch_id>")
-    def import_detail(batch_id: int) -> str:
-        batches = imports.list_batches(get_db(), batch_id)
-        if not batches:
-            abort(404)
-        rows = (
-            get_db()
-            .execute(
-                "SELECT booked_on, amount_cents, raw_description, bank_name FROM transactions "
-                "WHERE batch_id = ? ORDER BY booked_on DESC, id LIMIT ?",
-                (batch_id, SHOWN_ROWS),
-            )
-            .fetchall()
-        )
-        return render_template(
-            "import_detail.html",
-            batch=batches[0],
-            rows=rows,
-            dependents=imports.dependent_batches(get_db(), batch_id),
-        )
-
-    @app.post("/imports/<int:batch_id>/undo")
-    def undo_import(batch_id: int) -> Response:
-        if not imports.undo_import(get_db(), files, batch_id):
-            abort(404)
-        return redirect(url_for("import_file"), 303)
+def undo_import(batch_id: int) -> Response:
+    if not imports.undo_import(get_db(), get_files(), batch_id):
+        abort(404)
+    return redirect(url_for("import_file"), 303)
 
 
 def _date_range(extract: Extract) -> tuple[date, date] | None:
