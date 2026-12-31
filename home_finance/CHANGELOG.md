@@ -12,6 +12,8 @@
   sacado**. This also changes the figures of the earlier months.
 - **Choose what counts.** A transfer now counts as spending when it goes out and as income when it
   comes in. Open a transaction and select **No contar** to leave it out of your totals.
+- **Investments count.** Buying shares or funds is spending, in the new category **Inversiones**.
+  Selling them is income.
 
 ## 0.6.0
 

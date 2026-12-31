@@ -326,7 +326,7 @@ def names(page):
 
 def test_categories_can_be_added_changed_and_deleted(client, database):
     page = text(client.get("/categories"))
-    assert len(names(page)) == 15
+    assert len(names(page)) == 16
     assert names(page)[-2:] == ["Otros", "Ingresos"]
     assert (
         client.post("/categories", data={"name": "  Mis  perros ", "kind": "expense"}).status_code
@@ -361,7 +361,7 @@ def test_a_wrong_category_is_explained(client, database, url, form, message):
     response = client.post(url, data=form)
     assert response.status_code == 422
     assert f'role="alert">{message}</p>' in text(response)
-    assert len(categorise.list_categories(database)) == 15
+    assert len(categorise.list_categories(database)) == 16
 
 
 def test_the_longest_name_of_a_category(client, database):
@@ -408,32 +408,37 @@ def test_an_update_classifies_the_stored_transactions(tmp_path):
     connection.close()
 
 
-def test_version_6_counts_the_transfers_that_the_app_left_out(tmp_path):
+@pytest.mark.parametrize("own", [None, "inversiones"])
+def test_version_6_counts_what_the_app_left_out(tmp_path, own):
     path = tmp_path / "finance.db"
     db.migrate(path, db.MIGRATIONS[:5])
     connection = db.connect(path)
     connection.execute("INSERT INTO accounts (name, bank) VALUES ('A', 'A')")
+    if own:
+        connection.execute("INSERT INTO categories (name, kind) VALUES (?, 'expense')", (own,))
     connection.executemany(
         "INSERT INTO transactions (account_id, booked_on, amount_cents, raw_description, "
         "merchant, type, category_source, bank_type) "
-        "VALUES (1, '2031-01-01', 1, 'x', 'X', ?, ?, ?)",
+        "VALUES (1, '2031-01-01', 1, ?, 'X', ?, ?, ?)",
         [
-            ("transfer", "bank", None),
-            ("transfer", "user", None),
-            ("transfer", "rule", None),
-            ("transfer", "bank", "BUY"),
-            ("cash", "bank", None),
+            ("Transferencia realizada | Traspaso entre cuentas", "transfer", "bank", None),
+            ("Fondo falso", "transfer", "bank", "BUY"),
+            ("Fondo falso", "transfer", "bank", "SELL"),
+            ("Fondo falso", "transfer", "user", "BUY"),
+            ("Fondo falso", "transfer", "rule", None),
+            ("Ret. efectivo a debito", "cash", "bank", None),
         ],
     )
-    connection.close()
-    db.migrate(path)
-    connection = db.connect(path)
-    assert [state(connection, number)[::2] for number in range(1, 6)] == [
-        ("normal", None),
-        ("transfer", "user"),
-        ("transfer", "rule"),
-        ("transfer", "bank"),
-        ("cash", "bank"),
+    create_app(tmp_path)
+    names = connection.execute("SELECT id FROM categories WHERE name = 'Inversiones'").fetchall()
+    assert len(names) == 1
+    assert [state(connection, number) for number in range(1, 7)] == [
+        ("normal", None, None),
+        ("normal", names[0][0], "bank"),
+        ("normal", INCOME, "bank"),
+        ("transfer", None, "user"),
+        ("transfer", None, "rule"),
+        ("cash", None, "bank"),
     ]
     connection.close()
 

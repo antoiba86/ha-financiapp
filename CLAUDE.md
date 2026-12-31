@@ -84,7 +84,7 @@ tests/
 - Parse both `1.234,56` and `1,234.56`. If a file is ambiguous, ask in the import preview.
 - Never change the original bank description. Store a cleaned version separately.
 - Every import is a batch that can be undone completely.
-- Money that goes out counts as spending and money that comes in as income, also in a transfer. I can mark any transaction as not counted (type `transfer`). On its own, the app marks only the purchase and sale of investments. Investment tracking is out of scope: another app does it.
+- Money that goes out counts as spending and money that comes in as income, also in a transfer. I can mark any transaction as not counted (type `transfer`). The app never decides that on its own. Buying investments is spending in Inversiones, and selling them is income. Investment tracking is out of scope: another app does it.
 - A refund reduces spending in its category; it is not income. Categories have a kind (income or expense): money received in an expense category is a refund.
 - Interest, dividends and Trade Republic saveback are income.
 - Rules can mark a transaction as `transfer`. Matching pairs between my accounts are only suggested, never linked automatically.
@@ -127,7 +127,7 @@ Ticket statuses: `queued`, `processing`, `needs_review`, `confirmed`, `failed`.
 
 Order: my rules, then what I chose before for that merchant, then the shop type code (MCC) when the bank gives one, then an Ollama suggestion (from the tickets phase on). AI suggestions are marked as such and stay pending until I accept them. When I correct a category, offer to create a rule and apply it to earlier transactions.
 
-Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros, Transporte, Salud, Niños, Ropa, Hogar, Ocio, Suscripciones, Seguros, Impuestos, Ingresos, Otros.
+Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros, Transporte, Salud, Niños, Ropa, Hogar, Ocio, Suscripciones, Seguros, Impuestos, Inversiones, Ingresos, Otros.
 
 ## Interface
 

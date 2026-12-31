@@ -78,7 +78,7 @@ The totals are for what you select. A transfer counts as spending when it goes o
 
 Open a transaction and select **No contar** to leave it out of your spending and income. To count it again, open it and select **Contar como gasto** or **Contar como ingreso**. To do this for every transaction with the same name, change the category to **No cuenta** and leave **Usarla siempre** selected.
 
-The app leaves out the purchase and sale of investments on its own. You can count them in the same way.
+Buying shares or funds counts as spending in **Inversiones**, and selling them counts as income.
 
 ## Categories and rules
 

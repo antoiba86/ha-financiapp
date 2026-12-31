@@ -53,8 +53,8 @@ def test_a_text_without_a_bank_type(description, name, suggestion):
         ("TIENDA FALSA", "CARD_TRANSACTION", None, None, "Tienda Falsa", None),
         # What the name says wins over the code.
         ("X", "CARD_TRANSACTION", "PARAFARMACIA FALSA", "5411", "Parafarmacia Falsa", "health"),
-        ("Savings plan", "BUY", "Fondo USD (Acc)", None, "Fondo USD (Acc)", "transfer"),
-        ("Venta falsa", "SELL", None, None, "Venta falsa", "transfer"),
+        ("Savings plan", "BUY", "Fondo USD (Acc)", None, "Fondo USD (Acc)", "investments"),
+        ("Venta falsa", "SELL", None, None, "Venta falsa", "income"),
         ("Interest payment", "INTEREST_PAYMENT", None, None, "Intereses", "income"),
         ("Cash reward", "BENEFITS_SAVEBACK", "Fondo", None, "Saveback", "income"),
         ("Cash dividend", "DIVIDEND", "Empresa", None, "Empresa", "income"),

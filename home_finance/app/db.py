@@ -154,10 +154,14 @@ MIGRATIONS = [
     ALTER TABLE categories ADD COLUMN monthly_budget_cents INTEGER
         CHECK (monthly_budget_cents > 0);
 
-    -- A transfer counts until the user says that it does not. Only the purchase and sale of
-    -- investments, which have a bank type, stay out on their own.
-    UPDATE transactions SET type = 'normal', category_source = NULL
-        WHERE type = 'transfer' AND category_source = 'bank' AND bank_type IS NULL;
+    -- The user can have a category with this name already.
+    INSERT OR IGNORE INTO categories (name, kind) VALUES ('Inversiones', 'expense');
+    UPDATE categories SET key = 'investments' WHERE name = 'Inversiones';
+
+    -- Everything counts until the user says that it does not. Without a merchant, the app
+    -- classifies the transaction again when it starts.
+    UPDATE transactions SET type = 'normal', category_source = NULL, merchant = NULL
+        WHERE type = 'transfer' AND category_source = 'bank';
     """,
 ]
 
