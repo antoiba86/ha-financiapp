@@ -215,6 +215,8 @@ Done when:
 
 Price history per product and shop, sending confirmed supermarket items to Grocy (always with my confirmation), PDF statements.
 
+Bank notifications from an Android phone: a Home Assistant automation sends the shop and the amount of each notification to an intake endpoint. The transaction waits for the bank until an extract confirms it, and it never counts twice. The app never stores a bank password.
+
 ## Tests
 
 Run `pytest` before finishing each phase. Cover at least: amount and date formats, header detection, duplicates, undoing a batch, refunds and transfers in reports, ticket sums, matching with zero, one and several candidates, Ollama offline, and links under an ingress prefix.
