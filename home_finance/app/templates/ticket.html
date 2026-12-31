@@ -1,0 +1,66 @@
+{% set section = 'more' %}
+{% set wide = true %}
+{% extends 'base.html' %}
+{% block title %}Ticket · Finanzas{% endblock %}
+{% block head %}{% if waiting %}<noscript><meta http-equiv="refresh" content="10"></noscript>{% endif %}{% endblock %}
+{% macro line(name, amount, quantity, number) %}
+<div class="product"><input name="item" value="{{ name }}" maxlength="{{ max_length }}" autocomplete="off" aria-label="Producto {{ number }}"><input name="amount" value="{{ amount }}" autocomplete="off" aria-label="Importe {{ number }}">{% if quantity %}<small>{{ quantity }}</small>{% endif %}</div>
+{% endmacro %}
+{% block content %}
+<h1>Ticket</h1>
+<div class="columns">
+<div>
+<section class="card">
+  {% if row.status == 'confirmed' %}<p class="success">✓ Guardado</p>
+  {% elif waiting %}<p data-poll="{{ url_for('ticket_status', ticket_id=row.id) }}" data-every="3000" data-reload>{{ label }}</p>
+  <p class="muted">Tarda alrededor de un minuto. Puedes salir de esta página.</p>
+  {% elif row.status == 'failed' %}<p class="error" role="alert">{{ row.error }}</p><p>Escribe los datos o haz otra foto.</p>
+  {% elif row.status == 'queued' %}<p class="muted">La lectura automática está apagada. Escribe los datos a mano.</p>
+  {% else %}<p class="warning">⚠ Revisa este ticket</p>{% endif %}
+  {% if problems %}<ul>{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}
+  {% if points %}<p class="muted">Pagado con puntos o saldo: {{ points|money }}</p>{% endif %}
+  {% if row.file_kind != 'pdf' %}<img class="photo" src="{{ url_for('ticket_photo', ticket_id=row.id, turn=turn) }}" alt="Foto del ticket">{% endif %}
+  <a class="more" href="{{ url_for('ticket_file', ticket_id=row.id) }}" download>Descargar el original</a>
+  {% if is_on and row.status != 'processing' and not waiting %}
+  <form method="post" action="{{ url_for('read_ticket', ticket_id=row.id) }}">
+    <p class="muted">Leer otra vez cambia los datos por los nuevos.</p>
+    <div class="actions"><button class="secondary">Leer otra vez</button>{% if row.file_kind != 'pdf' %}<button class="secondary" name="turn" value="1">Girar y leer</button>{% endif %}</div>
+  </form>
+  {% endif %}
+</section>
+</div>
+<div>
+{% if row.status != 'processing' %}
+<section class="card">
+  <h2>Datos</h2>
+  {% for error in errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
+  <form method="post" action="{{ url_for('save_ticket', ticket_id=row.id) }}">
+    <label>Comercio <input name="merchant" value="{{ form.merchant }}" maxlength="{{ max_length }}" required autocomplete="off"></label>
+    <label>Fecha <input type="date" name="date" value="{{ form.date }}" required></label>
+    <label>Total <input name="total" value="{{ form.total }}" required autocomplete="off" placeholder="0,00"></label>
+    <label>Forma de pago
+      <select name="payment">
+        <option value="">No se sabe</option>
+        {% for key, name in payments.items() %}<option value="{{ key }}"{% if form.payment == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Pagado con tarjeta <input name="card" value="{{ form.card }}" autocomplete="off" placeholder="0,00"><small>Es el cargo que verás en el banco. Es menos que el total si usaste puntos.</small></label>
+    <h2>Productos</h2>
+    {% for name, amount, quantity in lines %}{{ line(name, amount, quantity, loop.index) }}{% endfor %}
+    {% for number in range(empty_rows) %}{{ line('', '', '', lines|length + number + 1) }}{% endfor %}
+    <p class="muted">Para quitar un producto, borra su nombre y su importe.</p>
+    <button>Guardar el ticket</button>
+  </form>
+</section>
+{% endif %}
+<section class="card">
+  <details class="undo">
+    <summary>Eliminar este ticket</summary>
+    <p>Se borran la foto y sus datos. Tus movimientos no cambian.</p>
+    <form method="post" action="{{ url_for('delete_ticket', ticket_id=row.id) }}"><button class="danger">Sí, eliminar</button></form>
+  </details>
+</section>
+</div>
+</div>
+<a class="more" href="{{ url_for('tickets') }}">Volver a los tickets</a>
+{% endblock %}

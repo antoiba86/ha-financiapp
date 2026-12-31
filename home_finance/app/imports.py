@@ -254,7 +254,7 @@ def save_import(
         ),
     )
     connection.execute("DELETE FROM import_drafts WHERE id = ?", (draft["id"],))
-    _store_file(original_file(files, digest, table.kind), data)
+    store_file(original_file(files, digest, table.kind), data)
     return batch_id
 
 
@@ -262,7 +262,7 @@ def original_file(files: Path, digest: str, kind: str) -> Path:
     return files / f"{digest}.{kind.lower()}"
 
 
-def _store_file(path: Path, data: bytes) -> None:
+def store_file(path: Path, data: bytes) -> None:
     temporary = path.with_suffix(".tmp")
     with temporary.open("wb") as file:
         file.write(data)

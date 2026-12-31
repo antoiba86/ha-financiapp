@@ -31,7 +31,7 @@ Answers (December 2026): HA OS, so the Supervisor is available. Banks are BBVA (
 
 - Python 3, Flask, waitress, Jinja templates, a little plain JavaScript.
 - SQLite in WAL mode at `/data/finance.db`. Originals in `/data/files/`.
-- `openpyxl` for XLSX, `xlrd` for XLS, `httpx` for Ollama, `pytest` for tests.
+- `openpyxl` for XLSX, `xlrd` for XLS, `httpx` for Ollama, `pillow` and `pillow-heif` for photos, `pypdf` for PDF, `pytest` for tests.
 - No pandas, no Node build step, no separate database server.
 - Charts: a small library stored in the repo, or plain SVG.
 
@@ -74,7 +74,7 @@ tests/
 - Do not publish any port on the host.
 - `backup: cold`, so SQLite is copied while the app is stopped.
 - Show the version and build id in the interface. Rebuilds of local apps have been reported to keep old files.
-- Add each option in the phase that first uses it. Options: `ollama_url` (str, optional), `vision_model` (str, optional), `text_model` (str, optional), `intake_token` (password, optional).
+- Add each option in the phase that first uses it. Options: `ollama_url` (url, optional), `vision_model` (str, optional), `text_model` (str, optional), `intake_token` (password, optional).
 - Provide a dev mode that runs outside HA with a local data folder and no IP check. It must be off by default and impossible to enable from the HA options. It lives in `dev.py`, which is never copied into the image.
 
 ## Money and data rules
@@ -99,6 +99,7 @@ tests/
 - `categories`: id, parent_id, name, monthly_budget_cents
 - `rules`: id, pattern, match_type, category_id, priority
 - `tickets`: id, file_path, file_sha256, status, merchant, purchased_at, total_cents, payment_method, raw_json, model, error
+  `card_cents` is the bank charge. It is less than the total when points or a balance pay a part.
 - `ticket_items`: id, ticket_id, raw_name, name, quantity, unit, unit_price_cents, total_cents, category_id
 - `ticket_matches`: ticket_id, transaction_id, amount_cents, confirmed_by (auto/user)
 
@@ -160,9 +161,12 @@ Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros,
 
 **Choosing the model.** Do not assume one. See what is installed (`GET /api/tags`), then write a small script that runs candidate models over about 10 of my own tickets, kept outside git. Report correct totals, correct lines and seconds per ticket. The model must fit beside Whisper in 16 GB.
 
+Chosen (December 2026): `qwen3-vl:8b-instruct`. All 10 totals of the trial were right. Ask for the same context
+as the other services on the Mac mini (8192) and never send `keep_alive`, so Ollama does not load it again.
+
 ## Matching tickets to bank charges
 
-- Candidates: same amount, charge dated from 1 day before to 5 days after the ticket.
+- Candidates: same amount as `card_cents`, charge dated from 1 day before to 5 days after the ticket.
 - Score by date distance and merchant similarity. Bank names often differ from the shop name, so remember confirmed pairs.
 - Link automatically only when there is one clear candidate. Otherwise ask me.
 - A matched ticket adds detail to the charge and never counts as extra spending.

@@ -46,4 +46,4 @@ docker volume create "$name" >/dev/null
 # Home Assistant writes the options in this file.
 intake_token=invented-token-for-the-tests
 docker run --rm --platform "$platform" -v "$name:/data" --entrypoint sh "$name" \
-  -c "echo '{\"intake_token\": \"$intake_token\"}' > /data/options.json"
+  -c "echo '{\"intake_token\": \"$intake_token\", \"ollama_url\": \"http://172.30.32.2:11434\"}' > /data/options.json"

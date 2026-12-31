@@ -4,3 +4,12 @@ configuration:
     description: >-
       A secret text of at least 20 characters. An automation needs it to send an extract to the
       app. Leave it empty to turn this off.
+  ollama_url:
+    name: Ollama address
+    description: >-
+      The computer on your home network that reads the tickets, with its port 11434. Leave it empty
+      to write the tickets by hand.
+  vision_model:
+    name: Model for tickets
+    description: >-
+      A model in Ollama that reads images. If it is empty, the app uses qwen3-vl:8b-instruct.

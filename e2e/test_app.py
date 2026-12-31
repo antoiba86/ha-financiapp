@@ -68,8 +68,8 @@ def test_every_page_opens_and_fits(app: Page):
         expect(app.locator("nav [aria-current=page]")).to_have_text(link)
         check_layout(app)
     more = (
-        "Cuentas", "Categorías", "Presupuestos", "Recurrentes", "Reglas", "Traspasos", "Ajustes",
-        "Diagnóstico",
+        "Tickets", "Cuentas", "Categorías", "Presupuestos", "Recurrentes", "Reglas", "Traspasos",
+        "Ajustes", "Diagnóstico",
     )  # fmt: skip
     for link in more:
         app.get_by_role("navigation").get_by_role("link", name="Más").click()
@@ -508,6 +508,32 @@ def test_recurring_charges(app: Page):
     item = app.get_by_role("listitem").filter(has_text="Cuenta A")
     item.locator("summary").click()
     item.get_by_role("button", name="Sí, eliminar").click()
+    expect(item).to_have_count(0)
+
+
+def test_a_ticket(app: Page):
+    go_to(app, "Más", "Tickets")
+    photo = app.screenshot(type="jpeg")
+    field = app.get_by_label("Foto o PDF")
+    field.set_input_files({"name": "a.jpg", "mimeType": "image/jpeg", "buffer": photo})
+    app.get_by_role("button", name="Añadir").click()
+    expect_heading(app, "Ticket")
+    # The page shows the result by itself.
+    expect(app.get_by_text("⚠ Revisa este ticket")).to_be_visible(timeout=15000)
+    expect(app.get_by_text("Los productos suman 42,40")).to_be_visible()
+    expect(app.get_by_text("Pagado con puntos o saldo: 4,40")).to_be_visible()
+    assert app.get_by_alt_text("Foto del ticket").evaluate("e => e.complete && e.naturalWidth > 0")
+    check_layout(app, "ticket")
+    app.get_by_role("textbox", name="Total", exact=True).fill("42,40")
+    app.get_by_role("button", name="Guardar el ticket").click()
+    expect_heading(app, "Tickets")
+    item = app.get_by_role("listitem").filter(has_text="Supermercado Falso")
+    expect(item).to_contain_text("42,40")
+    check_layout(app, "tickets con datos")
+    item.get_by_role("link").click()
+    expect(app.get_by_text("✓ Guardado")).to_be_visible()
+    app.get_by_text("Eliminar este ticket").click()
+    app.get_by_role("button", name="Sí, eliminar").click()
     expect(item).to_have_count(0)
 
 

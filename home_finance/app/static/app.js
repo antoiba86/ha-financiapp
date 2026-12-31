@@ -33,7 +33,7 @@ async function follow(element) {
   } catch {
     // The app can be restarting, so try again.
   }
-  setTimeout(follow, POLL_MS, element);
+  setTimeout(follow, Number(element.dataset.every) || POLL_MS, element);
 }
 document.querySelectorAll("[data-poll]").forEach(follow);
 

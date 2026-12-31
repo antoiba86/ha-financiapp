@@ -1,0 +1,34 @@
+{% set section = 'more' %}
+{% extends 'base.html' %}
+{% from 'rows.html' import plural %}
+{% block title %}Tickets · Finanzas{% endblock %}
+{% block content %}
+<h1>Tickets</h1>
+{% if not is_on %}<section class="card"><p class="warning">⚠ La lectura automática está apagada</p><p>Escribe la dirección de Ollama en la configuración de la aplicación. Mientras tanto, puedes escribir los datos a mano.</p></section>{% endif %}
+<section class="card">
+  <h2>Añadir tickets</h2>
+  <p>Haz la foto de un solo ticket, liso y con el total a la vista.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if repeated %}<p class="warning" role="status">⚠ Ya tenías {{ plural(repeated, 'de estos archivos', 'de estos archivos') }}.</p>{% endif %}
+  <form method="post" data-busy="Subiendo…" enctype="multipart/form-data" action="{{ url_for('upload_tickets') }}">
+    <label>Foto o PDF <input type="file" name="file" accept="image/*,application/pdf" multiple required></label>
+    <button>Añadir</button>
+  </form>
+  <p class="muted">Puedes elegir varios. Máximo, 16 MB en total.</p>
+</section>
+{% for name, rows in groups %}
+<section class="card">
+  <h2>{{ name }} ({{ rows|length }})</h2>
+  <ul class="list links">
+    {% for row in rows %}
+    <li><a href="{{ url_for('ticket_detail', ticket_id=row.id) }}"><span><strong>{{ row.merchant or 'Ticket ' ~ row.id }}</strong><small>{% if row.purchased_on %}{{ row.purchased_on|day }}{% else %}Añadido el {{ row.added_on|day }}{% endif %}</small>{% if row.status != 'confirmed' %}<small{% if row.status in ('queued', 'processing') and is_on %} data-poll="{{ url_for('ticket_status', ticket_id=row.id) }}" data-every="3000"{% endif %}>{{ label(row) }}</small>{% endif %}</span>{% if row.total_cents is not none %}<span class="amount">{{ row.total_cents|money }}</span>{% endif %}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<section class="card empty">
+  <h2>Aún no hay tickets</h2>
+  <p>Al añadir uno, leeremos el comercio, la fecha y cada producto. No cambia tus totales.</p>
+</section>
+{% endfor %}
+{% endblock %}

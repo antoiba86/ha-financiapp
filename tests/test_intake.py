@@ -16,7 +16,7 @@ from app.importers.readers import Table
 from app.ingress import is_internal
 from app.intake import follows
 from app.main import create_app
-from app.options import read_intake_token
+from app.options import Options, read_options
 from conftest import INGRESS_PATH
 from extracts import BBVA_ROWS, TRADE_REPUBLIC_ROWS, bbva_xlsx, trade_republic_csv
 
@@ -271,7 +271,7 @@ def test_an_unexpected_fault_saves_nothing(client, accounts, database, monkeypat
     def fail(*_arguments):
         raise OSError("disk full")
 
-    monkeypatch.setattr("app.imports._store_file", fail)
+    monkeypatch.setattr("app.imports.store_file", fail)
     expected = result("failed", f"«extracto.csv»: {import_reader.UNEXPECTED}")
     assert send(client, bbva_xlsx(BBVA_NEXT)).json == expected
     assert (count(database, "transactions"), count(database, "import_batches")) == (3, 1)
@@ -440,7 +440,7 @@ def test_the_token_of_the_options(tmp_path, caplog, options, token, warned):
     if options is not None:
         path.write_text(json.dumps(options))
     with caplog.at_level(logging.WARNING):
-        assert read_intake_token(path) == token
+        assert read_options(path) == Options(intake_token=token)
     message = "The intake is off: intake_token needs at least 20 characters"
     assert caplog.messages == ([message] if warned else [])
 
