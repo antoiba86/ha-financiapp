@@ -199,6 +199,85 @@ If you paid a part with points, **Pagado con tarjeta** is the amount of the bank
 
 If Ollama is off, the tickets wait in **En cola**. The app tries again after 1 minute, and later every 30 minutes at most.
 
+### Send a ticket from an automation
+
+Home Assistant can add a ticket while the app is closed.
+
+1. Follow [Prepare Home Assistant](#prepare-home-assistant), because the token is the same. Copy both parts of the `rest_command`.
+2. Use `rest_command.finance_intake_ticket` in your own automation. Its variable `ticket` holds the data.
+
+Without an automation of your own, create one with this text. Change `webhook_id`.
+
+```yaml
+alias: Finance ticket intake
+description: Give a ticket from a webhook to Home Finance.
+mode: queued
+triggers:
+  - trigger: webhook
+    webhook_id: CHANGE-THIS-TO-ANOTHER-LONG-SECRET-TEXT
+    allowed_methods:
+      - POST
+    local_only: true
+conditions:
+  - condition: template
+    value_template: "{{ trigger.json is mapping }}"
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ trigger.json | to_json | length > 250000 }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: Finanzas
+          message: El ticket es demasiado grande. Súbelo en Tickets.
+    else:
+      - action: rest_command.finance_intake_ticket
+        data:
+          ticket: "{{ trigger.json }}"
+        response_variable: answer
+      - action: persistent_notification.create
+        data:
+          title: Finanzas
+          message: >-
+            {{ answer.content.message if answer.content is mapping
+               else 'Finanzas ha respondido ' ~ answer.status }}
+trace:
+  stored_traces: 0
+```
+
+To send a photo or a PDF, send its base64 text. Ollama reads it as if you had uploaded it. The largest file is 180 KB.
+
+```json
+{"content": "/9j/4AAQ..."}
+```
+
+To send the data, use these fields. Nothing reads the ticket, but the app checks it in the same way.
+
+```json
+{
+  "merchant": "Supermercado Falso",
+  "date": "2031-03-15",
+  "time": "18:05",
+  "total": "4,35",
+  "card_amount": "4,35",
+  "payment_method": "card",
+  "items": [
+    {"name": "Pan", "total": "3,00", "quantity": "2", "unit": "ud", "unit_price": "1,50"},
+    {"name": "Tomates", "total": "1,35"}
+  ]
+}
+```
+
+- Write an amount as a text or as a number. For a discount, add a product with a negative amount.
+- `payment_method` is `card`, `cash` or `other`. `unit` is `ud`, `kg` or `l`.
+- Every field is optional. If the ticket has no shop, date, total or products, it waits in **Por revisar**.
+- Add `content` to keep the photo with the data.
+- Send the time when you know it. The app takes two equal messages as the same ticket.
+
+The answer has a `status`, a `message` in Spanish and the number of the `ticket`. The status is `saved`, `needs_review`, `reading`, `waiting`, `repeated` or `failed`.
+
+If the app cannot read a value, it leaves the value empty and the ticket waits in **Por revisar**. If the name of a field is unknown, the app stores nothing and the message names the field.
+
 ## Categories and rules
 
 To change a category, open the transaction, select the category and select **Guardar**. To use it for every transaction of that shop, leave **Usarla siempre** selected. This adds a rule.

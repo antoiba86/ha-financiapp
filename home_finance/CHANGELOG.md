@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+- **Tickets from an automation.** Home Assistant sends the photo of a ticket, its data as JSON, or both.
+  You do not need to open the app. The guide has an automation that you can copy.
+
 ## 0.13.0
 
 - **Tickets.** **Más → Tickets** takes photos and PDFs of your purchases. Your own Ollama reads the shop,

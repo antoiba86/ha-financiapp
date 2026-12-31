@@ -35,9 +35,11 @@ def test_home_assistant_calls_the_address_of_the_app():
     slug = "slug: home_finance" in (APP / "config.yaml").read_text()
     repository = "https://github.com/antoiba86/ha-financiapp"
     host = hashlib.sha1(repository.encode()).hexdigest()[:8]  # noqa: S324 (as Home Assistant does)
-    assert slug and f"http://{host}-home-finance:8099/api/intake/extract" in command
-    assert "rest_command.finance_intake_extract" in (APP / "DOCS.md").read_text()
-    assert "\n  finance_intake_extract:\n" in command
+    assert slug
+    for name in ("extract", "ticket"):
+        assert f"http://{host}-home-finance:8099/api/intake/{name}" in command
+        assert f"rest_command.finance_intake_{name}" in (APP / "DOCS.md").read_text()
+        assert f"\n  finance_intake_{name}:\n" in command
 
 
 def test_changelog_has_the_current_version():

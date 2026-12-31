@@ -4,7 +4,7 @@ import re
 import pytest
 
 from app.main import MAX_UPLOAD_BYTES, create_app
-from conftest import INGRESS_PATH
+from conftest import INGRESS_PATH, new_app
 from extracts import bbva_xlsx, trade_republic_csv
 
 PAGES = [
@@ -41,7 +41,7 @@ def test_every_url_keeps_the_ingress_prefix(client, page):
 
 @pytest.mark.parametrize("page", PAGES)
 def test_urls_work_without_a_prefix(tmp_path, page):
-    html = create_app(tmp_path, allowed_ip=None).test_client().get(page).get_data(as_text=True)
+    html = new_app(tmp_path, allowed_ip=None).test_client().get(page).get_data(as_text=True)
     assert 'href="/accounts"' in html or 'href="/more"' in html
     assert "hassio_ingress" not in html
 

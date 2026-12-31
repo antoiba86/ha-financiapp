@@ -12,6 +12,9 @@
 - `ci/test-mutation.sh` breaks the app in many small ways. At least 80% of the breaks must make a
   test fail. When a function has many breaks that no test catches, add a test. Raise the minimum
   when the score allows it, and never lower it.
+- Build the app with the `app` fixture or `new_app`. They skip the work of the start that an empty
+  database does not need, because the mutation test repeats it for each break. Call `create_app` only
+  to test the start itself.
 - Write each page as a function of the module, and only its address in `register`. A page inside
   `register` makes the mutation test run every test for each break.
 - `tests/test_docs.py` fails when a document names a file that is gone.

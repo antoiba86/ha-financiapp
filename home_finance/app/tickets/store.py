@@ -15,20 +15,39 @@ INTERRUPTED = "La lectura se ha interrumpido varias veces."
 WAITS = (1, 2, 5, 15, 30)
 
 
-def add_ticket(connection: sqlite3.Connection, files: Path, data: bytes, kind: str) -> int | None:
-    """Store a file and put it in the queue. Return None if the app already has it."""
+def add_ticket(
+    connection: sqlite3.Connection,
+    files: Path,
+    data: bytes,
+    kind: str,
+    known: tuple[Ticket, str] | None = None,
+) -> int | None:
+    """Store a file and put it in the queue. Return None if the app already has it.
+
+    If the data and its status are already known, nobody has to read the file.
+    """
     digest = hashlib.sha256(data).hexdigest()
     path = original_file(files, digest, kind)
     with transaction(connection):
         ticket_id = connection.execute(
-            "INSERT INTO tickets (file_sha256, file_kind) VALUES (?, ?) "
+            "INSERT INTO tickets (file_sha256, file_kind, status) VALUES (?, ?, ?) "
             "ON CONFLICT DO NOTHING RETURNING id",
-            (digest, kind),
+            (digest, kind, known[1] if known else "queued"),
         ).fetchone()
         if ticket_id is None:
             return None
+        if known:
+            _write(connection, ticket_id[0], known[0])
         store_file(path, data)
     return int(ticket_id[0])
+
+
+def find_by_file(connection: sqlite3.Connection, data: bytes) -> int:
+    """Return the ticket that has this file."""
+    digest = hashlib.sha256(data).hexdigest()
+    return int(
+        connection.execute("SELECT id FROM tickets WHERE file_sha256 = ?", (digest,)).fetchone()[0]
+    )
 
 
 def find_ticket(connection: sqlite3.Connection, ticket_id: int) -> sqlite3.Row | None:
