@@ -140,6 +140,16 @@ MIGRATIONS = [
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX refused_transfers_by_in ON refused_transfers (in_id);
     """,
+    """
+    CREATE TABLE settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    ) STRICT, WITHOUT ROWID;
+
+    -- The balance at the end of a day, that the user writes when the bank gives none.
+    ALTER TABLE accounts ADD COLUMN known_balance_cents INTEGER;
+    ALTER TABLE accounts ADD COLUMN known_balance_on TEXT;
+    """,
 ]
 
 

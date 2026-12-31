@@ -8,7 +8,7 @@ from test_import import text
 
 from app import categorise, dates, db
 from app.categorise import Target, classify_new
-from app.periods import format_days, format_period, period_dates, shift_month
+from app.periods import MonthRule, format_days, format_period, shift_month
 from app.reports import Bar, make_bars
 from app.transactions import _csv_amount, _csv_text
 from conftest import INGRESS_PATH
@@ -57,10 +57,10 @@ def bars(page):
 
 
 def test_periods():
-    assert period_dates("2028-02", TODAY) == ("2028-02-01", "2028-02-29")
-    assert period_dates("2030", TODAY) == ("2030-01-01", "2030-12-31")
-    assert period_dates("3m", TODAY) == ("2031-01-01", "2031-03-31")
-    assert period_dates("12m", TODAY) == ("2030-04-01", "2031-03-31")
+    assert MonthRule().dates("2028-02", TODAY) == ("2028-02-01", "2028-02-29")
+    assert MonthRule().dates("2030", TODAY) == ("2030-01-01", "2030-12-31")
+    assert MonthRule().dates("3m", TODAY) == ("2031-01-01", "2031-03-31")
+    assert MonthRule().dates("12m", TODAY) == ("2030-04-01", "2031-03-31")
     assert (shift_month("2031-01", -1), shift_month("2030-12", 1)) == ("2030-12", "2031-01")
     assert shift_month("2031-03", -14) == "2030-01"
     assert [format_period(item) for item in ("6m", "2030", "2031-01")] == [
@@ -72,7 +72,7 @@ def test_periods():
 
 def test_format_days():
     first = date(2031, 2, 1)
-    assert format_days(first, date(2031, 2, 28)) == "en febrero"
+    assert format_days(first, date(2031, 3, 2)) == "del 1 de febrero al 2 de marzo"
     assert format_days(first, date(2031, 2, 27)) == "del 1 al 27 de febrero"
     assert format_days(first, first) == "el 1 de febrero"
 
@@ -166,6 +166,13 @@ def test_a_short_month_is_compared_until_its_end(client, database, monkeypatch):
     monkeypatch.setattr(dates, "today", lambda: date(2031, 3, 30))
     add(database, "2031-02-28", -1000)
     add(database, "2031-03-30", -1000)
+    assert "Lo mismo que en febrero" in home(client)
+
+
+def test_the_day_that_ends_the_month_before_compares_it_complete(client, database, monkeypatch):
+    monkeypatch.setattr(dates, "today", lambda: date(2031, 3, 28))
+    add(database, "2031-02-28", -1000)
+    add(database, "2031-03-28", -1000)
     assert "Lo mismo que en febrero" in home(client)
 
 

@@ -1,0 +1,20 @@
+{% set section = 'more' %}
+{% extends 'base.html' %}
+{% block title %}Ajustes · Finanzas{% endblock %}
+{% block content %}
+<h1>Ajustes</h1>
+<section class="card">
+  <h2>Inicio del mes</h2>
+  <p>Si cobras a final de mes, el mes puede empezar ese día. Elige el primer día en que te puede llegar la nómina.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('save_settings') }}">
+    <label>El mes empieza
+      <select name="month_start">
+        {% for day in days %}<option value="{{ day }}"{% if day == start_day %} selected{% endif %}>El día {{ day }}{% if day == 1 %} (mes natural){% endif %}</option>{% endfor %}
+      </select>
+    </label>
+    <button>Guardar</button>
+  </form>
+  <p class="muted">Ahora, {{ month|period|lower }} va del {{ first|day }} al {{ last|day }}.</p>
+</section>
+{% endblock %}

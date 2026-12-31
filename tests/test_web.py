@@ -18,6 +18,8 @@ PAGES = [
     "/categories",
     "/rules",
     "/transfers",
+    "/settings",
+    "/transactions/edit",
 ]
 
 

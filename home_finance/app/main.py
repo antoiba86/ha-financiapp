@@ -5,10 +5,9 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-from flask import Flask, Response, abort, g, redirect, render_template, request, url_for
-from werkzeug.wrappers import Response as BaseResponse
+from flask import Flask, Response, abort, g, render_template, request
 
-from . import category_routes, db, import_routes
+from . import account_routes, category_routes, db, import_routes
 from .categorise import classify_new
 from .dates import format_date, format_month
 from .import_reader import ImportReader
@@ -21,7 +20,6 @@ from .version import app_version, build_id
 PORT = 8099
 DATA_DIR = Path("/data")
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
-MAX_FIELD_LENGTH = 60
 
 ERROR_MESSAGES = {
     400: "La petición no es válida.",
@@ -100,9 +98,7 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     for code in ERROR_MESSAGES:
         app.register_error_handler(code, error_page)
 
-    def account_list() -> list[sqlite3.Row]:
-        return get_db().execute("SELECT id, name, bank FROM accounts ORDER BY name").fetchall()
-
+    account_routes.register(app, get_db)
     category_routes.register(app, get_db)
     reader = ImportReader(database)
     app.extensions["import_reader"] = reader
@@ -113,46 +109,6 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     @app.get("/more")
     def more() -> str:
         return render_template("more.html")
-
-    def accounts_page(error: str | None = None, form: dict[str, str] | None = None) -> str:
-        return render_template(
-            "accounts.html", accounts=account_list(), form=form or {}, error=error
-        )
-
-    @app.get("/accounts")
-    def accounts() -> str:
-        return accounts_page()
-
-    @app.post("/accounts")
-    def create_account() -> BaseResponse | tuple[str, int]:
-        form = {key: request.form.get(key, "").strip() for key in ("name", "bank")}
-        error = None
-        if not form["name"] or not form["bank"]:
-            error = "Escribe el nombre de la cuenta y el banco."
-        elif max(map(len, form.values())) > MAX_FIELD_LENGTH:
-            error = f"Usa como máximo {MAX_FIELD_LENGTH} caracteres."
-        else:
-            try:
-                get_db().execute(
-                    "INSERT INTO accounts (name, bank) VALUES (?, ?)", (form["name"], form["bank"])
-                )
-            except sqlite3.IntegrityError:
-                error = "Ya tienes una cuenta con ese nombre."
-        if error:
-            return accounts_page(error, form), 422
-        return redirect(url_for("accounts"), 303)
-
-    @app.post("/accounts/<int:account_id>/delete")
-    def delete_account(account_id: int) -> BaseResponse | tuple[str, int]:
-        try:
-            deleted = get_db().execute("DELETE FROM accounts WHERE id = ?", (account_id,)).rowcount
-        except sqlite3.IntegrityError:
-            return accounts_page(
-                "Esta cuenta tiene movimientos. Para eliminarla, deshaz antes sus importaciones."
-            ), 409
-        if not deleted:
-            abort(404)
-        return redirect(url_for("accounts"), 303)
 
     @app.get("/diagnostics")
     def diagnostics() -> str:

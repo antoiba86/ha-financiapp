@@ -36,3 +36,43 @@ async function follow(element) {
   setTimeout(follow, POLL_MS, element);
 }
 document.querySelectorAll("[data-poll]").forEach(follow);
+
+// Say the balance of the day under the finger or the mouse.
+for (const chart of document.querySelectorAll("[data-points]")) {
+  const points = JSON.parse(chart.dataset.points);
+  const svg = chart.querySelector("svg");
+  const cursor = chart.querySelector(".cursor");
+  const show = (event) => {
+    const box = svg.getBoundingClientRect();
+    const place = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    const index = Math.round(place * (points.length - 1));
+    const x = (index / (points.length - 1)) * svg.viewBox.baseVal.width;
+    cursor.setAttribute("x1", x);
+    cursor.setAttribute("x2", x);
+    chart.querySelector("output").textContent = points[index].join(" · ");
+    chart.classList.add("active");
+  };
+  svg.addEventListener("pointerdown", show);
+  svg.addEventListener("pointermove", show);
+}
+
+// Mark every transaction of the page, and count them on the button.
+for (const form of document.querySelectorAll("form[data-select]")) {
+  const boxes = [...form.querySelectorAll("input[name=id]")];
+  const all = form.querySelector("[data-select-all]");
+  const button = form.querySelector("button");
+  const label = button.textContent;
+  const count = () => {
+    const ticked = boxes.filter((box) => box.checked).length;
+    all.querySelector("input").checked = ticked === boxes.length;
+    button.textContent =
+      ticked === 0 ? label : ticked === 1 ? button.dataset.one : button.dataset.many.replace("#", ticked);
+  };
+  all.hidden = boxes.length === 0;
+  all.addEventListener("change", (event) => {
+    for (const box of boxes) box.checked = event.target.checked;
+    count();
+  });
+  form.addEventListener("change", count);
+  window.addEventListener("pageshow", count);
+}

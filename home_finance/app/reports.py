@@ -2,9 +2,10 @@
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 
-from .periods import format_days, is_month, month_end, month_of, shift_month
+from .dates import format_month
+from .periods import MonthRule, format_days, is_month, shift_month
 from .transactions import FROM, IS_SPENDING, Filters, Totals, add_up
 
 
@@ -50,10 +51,12 @@ def spending_by_category(connection: sqlite3.Connection, filters: Filters) -> li
     return make_bars([(str(key), name, cents) for key, name, cents in rows])
 
 
-def spending_by_month(connection: sqlite3.Connection, filters: Filters) -> list[Bar]:
+def spending_by_month(
+    connection: sqlite3.Connection, filters: Filters, rule: MonthRule
+) -> list[Bar]:
     """Return a bar for each month with transactions, the newest first."""
     rows = connection.execute(
-        "SELECT substr(booked_on, 1, 7), "
+        f"SELECT {rule.sql}, "
         f"-coalesce(sum(amount_cents) FILTER (WHERE {IS_SPENDING}), 0) {FROM} "
         "GROUP BY 1 ORDER BY 1 DESC",
         filters.values,
@@ -62,7 +65,7 @@ def spending_by_month(connection: sqlite3.Connection, filters: Filters) -> list[
 
 
 def compare(
-    connection: sqlite3.Connection, period: str, totals: Totals, today: date
+    connection: sqlite3.Connection, period: str, totals: Totals, rule: MonthRule, today: date
 ) -> Comparison | None:
     """Compare a month with the same days of the month before.
 
@@ -71,16 +74,19 @@ def compare(
     """
     if not is_month(period):
         return None
-    first = date.fromisoformat(f"{shift_month(period, -1)}-01")
-    last = month_end(month_of(first))
-    if period == month_of(today):
+    before = shift_month(period, -1)
+    first, last = rule.first_day(before), rule.last_day(before)
+    days = f"en {format_month(before).split()[0].lower()}"
+    if period == rule.month_of(today):
         latest = connection.execute("SELECT max(booked_on) FROM transactions").fetchone()[0]
         until = min(today, date.fromisoformat(latest))
-        if month_of(until) != period:
+        if rule.month_of(until) != period:
             return None
-        if until < month_end(period):
-            last = min(last, first + timedelta(days=until.day - 1))
-    before = add_up(connection, Filters(first=first.isoformat(), last=last.isoformat()))
-    if not before.count:
+        same_day = first + (until - rule.first_day(period))
+        if until < rule.last_day(period) and same_day < last:
+            last = same_day
+            days = format_days(first, last)
+    earlier = add_up(connection, Filters(first=first.isoformat(), last=last.isoformat()))
+    if not earlier.count:
         return None
-    return Comparison(before.spending_cents - totals.spending_cents, format_days(first, last))
+    return Comparison(earlier.spending_cents - totals.spending_cents, days)

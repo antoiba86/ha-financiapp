@@ -64,7 +64,7 @@ def test_every_page_opens_and_fits(app: Page):
         expect(app.get_by_role("heading", level=1)).to_have_text(link)
         expect(app.locator("nav [aria-current=page]")).to_have_text(link)
         check_layout(app)
-    for link in ("Cuentas", "Categorías", "Reglas", "Traspasos", "Diagnóstico"):
+    for link in ("Cuentas", "Categorías", "Reglas", "Traspasos", "Ajustes", "Diagnóstico"):
         app.get_by_role("navigation").get_by_role("link", name="Más").click()
         app.get_by_role("link", name=link).click()
         expect(app.get_by_role("heading", level=1)).to_have_text(link)
@@ -166,8 +166,13 @@ def test_import_and_undo(app: Page):
     app.get_by_role("link", name="Sin categoría 5,00 €").click()
     expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
     go_to(app, "Inicio")
-    app.get_by_role("main").get_by_role("link", name=account).click()
-    expect(app.get_by_role("listitem")).to_have_count(3)
+    app.get_by_role("main").get_by_role("link", name=f"{account} Banco falso").click()
+    expect(app.get_by_text("Saldo a 04/02/2031")).to_be_visible()
+    app.get_by_role("img", name="Saldo de cada día").hover(position={"x": 1, "y": 80})
+    expect(app.locator("output")).to_have_text("01/02/2031 · 1.100,21 €")
+    check_layout(app, "cuenta con saldo")
+    app.get_by_role("link", name="Ver movimientos").click()
+    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(3)
 
     # The same file again: nothing is new.
     upload(app, account, "bbva.xlsx", bbva_xlsx())
@@ -285,6 +290,46 @@ def test_categories_rules_and_transfers(app: Page):
     app.get_by_role("button", name="Ver").click()
     expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
     check_layout(app, "movimientos traspasos")
+
+    # Several transactions at once.
+    go_to(app, "Movimientos")
+    app.get_by_role("link", name="Cambiar varios").click()
+    expect_heading(app, "Cambiar varios")
+    app.get_by_role("checkbox", name="Tienda Inventada").first.check()
+    expect(app.get_by_role("button", name="Cambiar 1")).to_be_visible()
+    app.get_by_role("checkbox", name="Marcar todos").check()
+    check_layout(app)
+    app.get_by_role("checkbox", name="Marcar todos").uncheck()
+    for number in range(2):
+        app.get_by_role("checkbox", name="Tienda Inventada").nth(number).check()
+    app.locator("select[name=target]").select_option(label="Salud")
+    app.get_by_role("button", name="Cambiar 2").click()
+    expect(app.get_by_role("status")).to_have_text("2 movimientos cambiados")
+    expect(shop.filter(has_text="Salud")).to_have_count(2)
+    check_layout(app, "movimientos cambiados")
+
+    # An account without a balance in its extract.
+    go_to(app, "Inicio")
+    app.get_by_role("link", name="Cuenta A Banco falso").click()
+    app.get_by_label("Saldo").fill("1.000,00")
+    check_layout(app, "cuenta sin saldo")
+    app.get_by_role("button", name="Guardar").click()
+    # The transactions are later than today, so they change the balance.
+    expect(app.locator(".hero")).to_contain_text("945,50 €")
+    app.get_by_text("Corregir el saldo").click()
+    check_layout(app, "cuenta con saldo escrito")
+
+    go_to(app, "Más", "Ajustes")
+    app.locator("select[name=month_start]").select_option("5")
+    app.get_by_role("button", name="Guardar").click()
+    expect(app.locator("select[name=month_start]")).to_have_value("5")
+    go_to(app, "Inicio")
+    expect(app.get_by_text("Del 05/02/2031 al 04/03/2031")).to_be_visible()
+    check_layout(app, "inicio desde la nómina")
+    go_to(app, "Más", "Ajustes")
+    app.locator("select[name=month_start]").select_option("1")
+    app.get_by_role("button", name="Guardar").click()
+    expect(app.locator("select[name=month_start]")).to_have_value("1")
 
     go_to(app, "Más", "Reglas")
     app.get_by_label("Palabras").fill("tienda inventada")

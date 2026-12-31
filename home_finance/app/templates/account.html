@@ -1,0 +1,44 @@
+{% set section = 'home' %}
+{% extends 'base.html' %}
+{% block title %}{{ account.name }} · Finanzas{% endblock %}
+{% block content %}
+<h1>{{ account.name }}</h1>
+{% if balance %}
+<section class="card">
+  <p class="hero"><small>Saldo a {{ balance.on|day }}</small>{{ balance.cents|money }}</p>
+  {% if chart %}
+  <figure class="line" data-points='{{ points|tojson }}'>
+    <figcaption><small>Más alto: {{ chart.highest|money }}</small><output></output></figcaption>
+    <svg viewBox="0 0 {{ size[0] }} {{ size[1] }}" preserveAspectRatio="none" role="img" aria-label="Saldo de cada día">
+      <path d="{{ chart.path }}"/><line y2="{{ size[1] }}" class="cursor"/>
+    </svg>
+    <small>Más bajo: {{ chart.lowest|money }}</small>
+    <div class="axis"><small>{{ points[0][0] }}</small><small>{{ points[-1][0] }}</small></div>
+  </figure>
+  {% endif %}
+  <a class="more" href="{{ url_for('transactions', account=account.id) }}">Ver movimientos</a>
+</section>
+{% else %}
+<section class="card">
+  <p>El extracto de {{ account.bank }} no trae el saldo. Escríbelo una vez y la aplicación calculará los demás.</p>
+  <a class="more" href="{{ url_for('transactions', account=account.id) }}">Ver movimientos</a>
+</section>
+{% endif %}
+{% if not balance or not balance.from_bank %}
+<{{ 'details' if balance and not error else 'section' }} class="card">
+  {% if balance and not error %}<summary>Corregir el saldo</summary>{% else %}<h2>{{ 'Corregir' if balance else 'Añadir' }} el saldo</h2>{% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('save_balance', account_id=account.id) }}">
+    <label>Saldo <input name="balance" value="{{ form.balance }}" inputmode="text" maxlength="20" required autocomplete="off" placeholder="1.234,56"></label>
+    <label>Al final del día <input type="date" name="on" value="{{ form.on or today }}" max="{{ today }}" required></label>
+    <button>Guardar</button>
+  </form>
+</{{ 'details' if balance and not error else 'section' }}>
+{% endif %}
+{% if months|length > 1 %}
+<section class="card">
+  <h2>Saldo al final de cada mes</h2>
+  <dl>{% for month, cents in months %}<dt>{{ month|period }}</dt><dd>{{ cents|money }}</dd>{% endfor %}</dl>
+</section>
+{% endif %}
+{% endblock %}

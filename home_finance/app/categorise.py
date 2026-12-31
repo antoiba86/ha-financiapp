@@ -157,6 +157,15 @@ def choose(
         apply_rules(connection)
 
 
+def choose_many(connection: sqlite3.Connection, ids: Iterable[int], target: Target) -> int:
+    """Save the choice of the user for some transactions. Return how many still exist."""
+    with transaction(connection):
+        stored = dict(connection.execute("SELECT id, merchant FROM transactions").fetchall())
+        chosen = [number for number in set(ids) if number in stored]
+        _save(connection, [(number, stored[number], Choice(target, "user")) for number in chosen])
+    return len(chosen)
+
+
 def add_rule(connection: sqlite3.Connection, text: str, target: Target) -> None:
     with transaction(connection):
         _store_rule(connection, "contains", text, target)
