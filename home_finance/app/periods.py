@@ -1,4 +1,8 @@
-"""Turn a period of the URL into dates: "2031-02", "2031" or the last months, "3m"."""
+"""Turn a period of the URL into dates.
+
+A period is a month, "2031-02", some months, "2031-02..2031-05", a year, "2031", or the last months,
+"3m".
+"""
 
 import re
 from dataclasses import dataclass
@@ -22,6 +26,19 @@ def shift_month(month: str, months: int) -> str:
 
 def is_month(period: str) -> bool:
     return re.fullmatch(r"[0-9]{4}-[0-9]{2}", period) is not None
+
+
+def join_months(first: str, last: str) -> str:
+    """Return the period from one month to another, in any order."""
+    first, last = sorted((first, last))
+    return first if first == last else f"{first}..{last}"
+
+
+def split_months(period: str) -> tuple[str, str] | None:
+    """Return the first and the last month of "2031-02..2031-05". Other periods give None."""
+    month = "(20[0-9]{2}-(?:0[1-9]|1[0-2]))"
+    match = re.fullmatch(rf"{month}\.\.{month}", period)
+    return (match[1], match[2]) if match and match[1] < match[2] else None
 
 
 @dataclass(frozen=True)
@@ -59,6 +76,8 @@ class MonthRule:
         if period in LAST_MONTHS:
             last = self.month_of(today)
             first = shift_month(last, 1 - LAST_MONTHS[period])
+        elif months := split_months(period):
+            first, last = months
         elif is_month(period):
             first = last = period
         else:
@@ -69,6 +88,11 @@ class MonthRule:
 def format_period(period: str) -> str:
     if period in LAST_MONTHS:
         return f"Últimos {LAST_MONTHS[period]} meses"
+    if months := split_months(period):
+        first, last = map(format_month, months)
+        if first[-4:] == last[-4:]:
+            first = first[:-5]
+        return f"{first} a {last.lower()}"
     return format_month(period) if is_month(period) else f"Año {period}"
 
 

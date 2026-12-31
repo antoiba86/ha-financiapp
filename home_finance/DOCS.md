@@ -36,7 +36,7 @@ To undo an import, open it in **Importar** and select **Deshacer esta importaci√
 
 **Inicio** starts with the total of your accounts. If the balance of an account is missing, the page names it and the total does not include it.
 
-Below the total, four figures show the current month, or the last month with transactions. Use the arrows to change the month, or **Cambiar el periodo** for several months or a year.
+Below the total, four figures show the current month, or the last month with transactions. Use the arrows to change the month, or the buttons for several months or a year. To see other months, open **Elegir meses**, select the first and the last month, then select **Ver**.
 
 The line in a figure shows up to 6 complete months. The current month is not in the line, because it is not complete.
 

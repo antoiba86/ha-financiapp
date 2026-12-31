@@ -16,7 +16,7 @@ from .categorise import NORMAL, Target
 from .context import get_db
 from .importers.columns import normalise
 from .merchants import CASH, TRANSFER
-from .periods import LAST_MONTHS, format_period, shift_month
+from .periods import LAST_MONTHS, format_period, join_months, shift_month, split_months
 from .reports import (
     SPARK_HEIGHT,
     SPARK_WIDTH,
@@ -107,7 +107,11 @@ def read_target() -> Target | None:
     return Target(NORMAL, ids[value]) if value in ids else None
 
 
-def home() -> str:
+def home() -> str | Response:
+    if "from" in request.args and "to" in request.args:
+        return redirect(
+            url_for("home", month=join_months(request.args["from"], request.args["to"])), 303
+        )
     connection = get_db()
     accounts = connection.execute(
         "SELECT id, name, bank, (SELECT max(booked_on) FROM transactions "
@@ -134,7 +138,11 @@ def home() -> str:
     while reachable[-1] > oldest:
         reachable.append(shift_month(reachable[-1], -1))
     period = request.args.get("month", "")
-    if period not in {*reachable, *list_years(months), *LAST_MONTHS}:
+    chosen = split_months(period)
+    if not (
+        period in {*reachable, *list_years(months), *LAST_MONTHS}
+        or (chosen and oldest <= chosen[0] and chosen[1] <= newest)
+    ):
         period = this_month if this_month in months else months[0]
     first, last = rule.dates(period, today)
     filters = Filters(month=period, first=first, last=last)
@@ -157,6 +165,9 @@ def home() -> str:
         spark_size=(SPARK_WIDTH, SPARK_HEIGHT),
         months=months,
         years=list_years(months),
+        this_month=this_month,
+        reachable=reachable,
+        ends=(max(ends[0], oldest), min(ends[1], newest)) if not single else (period, period),
         period=period,
         days=(first, last) if rule.start_day != 1 else None,
         older=shift_month(period, -1) if single and period > oldest else None,

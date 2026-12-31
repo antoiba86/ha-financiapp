@@ -10,7 +10,7 @@ from datetime import date
 from .dates import format_date
 from .importers.columns import normalise
 from .money import AmountError, parse_amount
-from .periods import LAST_MONTHS, MonthRule
+from .periods import LAST_MONTHS, MonthRule, split_months
 
 PAGE_SIZE = 200
 MAX_TEXT_LENGTH = 60
@@ -114,6 +114,8 @@ def read_filters(
         return value if value in values else None
 
     period = known("month", {*months, *list_years(months), *LAST_MONTHS})
+    if split_months(arguments.get("month", "")):
+        period = arguments["month"]
     first, last = rule.dates(period, today) if period else (None, None)
     text = " ".join(arguments.get("q", "").split())[:MAX_TEXT_LENGTH]
     return Filters(

@@ -2,7 +2,7 @@
 {% set wide = true %}
 {% extends 'base.html' %}
 {% from 'rows.html' import bar, budget_bar, plural %}
-{% from 'targets.html' import period_options, transaction_link %}
+{% from 'targets.html' import transaction_link %}
 {% macro change(cents, more_is_good) %}
 {% if cents == 0 %}<small>Lo mismo que {{ comparison.days }}</small>
 {% else %}<small class="{{ 'success' if (cents > 0) == more_is_good else 'warning' }}">{{ '▲' if cents > 0 else '▼' }} {{ cents|abs|money }} {{ 'más' if cents > 0 else 'menos' }} que {{ comparison.days }}</small>{% endif %}
@@ -15,6 +15,7 @@
   {% if comparison %}{{ change(difference, more_is_good) }}{% endif %}
 </a>
 {% endmacro %}
+{% macro chip(value, label) %}<a href="{{ url_for('home', month=value) }}"{% if value == period %} aria-current="true"{% endif %}>{{ label }}</a>{% endmacro %}
 {% block content %}
 <h1 class="unseen">Inicio</h1>
 {% if not accounts %}
@@ -49,13 +50,22 @@
     {% if newer %}<a class="arrow" href="{{ url_for('home', month=newer) }}" aria-label="{{ newer|period }}">›</a>{% endif %}
   </div>
   {% if days %}<p class="muted">Del {{ days[0]|day }} al {{ days[1]|day }}</p>{% endif %}
+  <div class="chips">
+    {{ chip(this_month, 'Este mes') }}
+    {% for value in last_months %}{{ chip(value, value[:-1] ~ ' meses') }}{% endfor %}
+    {% for year in years %}{{ chip(year, year) }}{% endfor %}
+  </div>
+  {% if reachable|length > 1 %}
   <details class="choose">
-    <summary>Cambiar el periodo</summary>
+    <summary>Elegir meses</summary>
     <form method="get" action="{{ url_for('home') }}">
-      <label>Periodo <select name="month">{{ period_options(months, years, period) }}</select></label>
+      {% for name, label in (('from', 'Desde'), ('to', 'Hasta')) %}
+      <label>{{ label }} <select name="{{ name }}">{% for month in reachable %}<option value="{{ month }}"{% if month == ends[(name == 'to')|int] %} selected{% endif %}>{{ month|period }}</option>{% endfor %}</select></label>
+      {% endfor %}
       <button>Ver</button>
     </form>
   </details>
+  {% endif %}
 </section>
 <section class="figures" aria-label="Resumen">
   {{ figure('Gastos', -totals.spending_cents, trend.spending, comparison.spending_cents, false) }}
