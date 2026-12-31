@@ -84,11 +84,11 @@ tests/
 - Parse both `1.234,56` and `1,234.56`. If a file is ambiguous, ask in the import preview.
 - Never change the original bank description. Store a cleaned version separately.
 - Every import is a batch that can be undone completely.
-- Transfers between my own accounts, and money moved to investments, are type `transfer` and do not count as spending or income. Investment tracking is out of scope: another app does it.
+- Money that goes out counts as spending and money that comes in as income, also in a transfer. I can mark any transaction as not counted (type `transfer`). The app never decides that on its own. Buying investments is spending in Inversiones, and selling them is income. Investment tracking is out of scope: another app does it.
 - A refund reduces spending in its category; it is not income. Categories have a kind (income or expense): money received in an expense category is a refund.
 - Interest, dividends and Trade Republic saveback are income.
 - Rules can mark a transaction as `transfer`. Matching pairs between my accounts are only suggested, never linked automatically.
-- Show cash withdrawn as its own figure on the dashboard, because it is a `transfer` and not spending.
+- Cash withdrawn (type `cash`) counts as spending on the day of the withdrawal. The dashboard shows it as its own row.
 
 ## Data model (starting point)
 
@@ -127,7 +127,7 @@ Ticket statuses: `queued`, `processing`, `needs_review`, `confirmed`, `failed`.
 
 Order: my rules, then what I chose before for that merchant, then the shop type code (MCC) when the bank gives one, then an Ollama suggestion (from the tickets phase on). AI suggestions are marked as such and stay pending until I accept them. When I correct a category, offer to create a rule and apply it to earlier transactions.
 
-Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros, Transporte, Salud, Niños, Ropa, Hogar, Ocio, Suscripciones, Seguros, Impuestos, Ingresos, Otros.
+Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros, Transporte, Salud, Niños, Ropa, Hogar, Ocio, Suscripciones, Seguros, Impuestos, Inversiones, Ingresos, Otros.
 
 ## Interface
 
@@ -158,7 +158,7 @@ Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros,
 - Score by date distance and merchant similarity. Bank names often differ from the shop name, so remember confirmed pairs.
 - Link automatically only when there is one clear candidate. Otherwise ask me.
 - A matched ticket adds detail to the charge and never counts as extra spending.
-- A ticket paid in cash creates its own transaction in a "Efectivo" account. An ATM withdrawal is a transfer into that account.
+- The ATM withdrawal already counts as spending. A ticket paid in cash gives detail about that cash and never counts as extra spending.
 - Tickets with no charge yet stay pending and are checked again after each bank import.
 
 ## Phases

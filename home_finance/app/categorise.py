@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from .db import transaction
 from .importers.columns import normalise
-from .merchants import CASH, TRANSFER, UNNAMED_TRANSFER, Merchant, identify
+from .merchants import CASH, UNNAMED_TRANSFER, Merchant, identify
 
 NORMAL = "normal"
 MAX_TRANSFER_DAYS = 5
@@ -81,8 +81,8 @@ class Classifier:
         # Unnamed transfers have nothing in common.
         if merchant.name in self._earlier and merchant.name != UNNAMED_TRANSFER:
             return Choice(self._earlier[merchant.name], "merchant")
-        if merchant.suggestion in (TRANSFER, CASH):
-            return Choice(Target(merchant.suggestion), "bank")
+        if merchant.suggestion == CASH:
+            return Choice(Target(CASH), "bank")
         if merchant.suggestion in self._categories:
             return Choice(Target(NORMAL, self._categories[merchant.suggestion]), "bank")
         return Choice()

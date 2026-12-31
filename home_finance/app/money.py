@@ -75,6 +75,14 @@ def possible_marks(values: Iterable[object]) -> list[DecimalMark]:
     return [mark for mark in MARKS if all(_digits(text, mark) for text in texts)]
 
 
+def parse_typed_amount(text: str) -> int:
+    """Return the cents of an amount that the user writes, with any decimal mark.
+
+    With "1.234", both marks are possible. The first one is the Spanish one.
+    """
+    return parse_amount(text, next(iter(possible_marks([text])), ","))
+
+
 def format_amount(cents: int) -> str:
     """Format cents for the interface, for example `-1.234,56 €`."""
     whole, rest = divmod(abs(cents), 100)

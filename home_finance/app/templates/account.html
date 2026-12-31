@@ -6,6 +6,7 @@
 {% if balance %}
 <section class="card">
   <p class="hero"><small>Saldo a {{ balance.on|day }}</small>{{ balance.cents|money }}</p>
+  {% if balance.from_zero %}<p class="muted">Es la suma de tus movimientos desde el {{ started }}, empezando en 0,00 €. Si no coincide con tu banco, corrígelo abajo.</p>{% endif %}
   {% if chart %}
   <figure class="line" data-points='{{ points|tojson }}'>
     <figcaption><small>Más alto: {{ chart.highest|money }}</small><output></output></figcaption>
@@ -21,6 +22,7 @@
 {% else %}
 <section class="card">
   <p>El extracto de {{ account.bank }} no trae el saldo. Escríbelo una vez y la aplicación calculará los demás.</p>
+  {% if incomplete %}<p class="muted">Tus movimientos suman menos de 0,00 € algún día, así que falta un extracto anterior. Si lo importas, no tendrás que escribir el saldo.</p>{% endif %}
   <a class="more" href="{{ url_for('transactions', account=account.id) }}">Ver movimientos</a>
 </section>
 {% endif %}

@@ -45,13 +45,25 @@ In the current month, the app compares the days until your last imported transac
 
 With day 27, February goes from 27 January to 26 February. This changes every month in the app. To go back, select day 1.
 
+## Set a budget
+
+1. Go to **Más → Presupuestos**.
+2. Write how much you want to spend each month in a category. Leave a category empty if you do not want a budget for it.
+3. Select **Guardar**.
+
+Below each category, the page shows your average of the last 3 complete months. It is too low if an extract of those months is missing.
+
+**Inicio** shows the most used budget first. The total is only for the categories with a budget. Because a refund makes the spending smaller, it also gives money back to the budget.
+
+The budget is the same for every month. If you change it, the earlier months use the new amount too.
+
 ## See your balances
 
 **Inicio** shows the balance of each account. Select an account to see its chart and the balance at the end of each month. Touch the chart to see the balance of a day.
 
-Some banks, such as Trade Republic, do not give the balance in the extract. To add it, open the account, write the balance and the day, then select **Guardar**. The app calculates the other days from your transactions.
+Some banks, such as Trade Republic, do not give the balance in the extract. The app then adds up all the transactions of the account, starting from zero. This is correct when you import every transaction since you opened the account.
 
-The balance is only correct if no extract is missing between that day and today.
+If the balance is different from the one in your bank, or if the app cannot calculate it, an earlier extract is missing. Import that extract, or open the account, write the balance and the day, then select **Guardar**. The app calculates the other days from your transactions.
 
 ## See your transactions
 
@@ -60,7 +72,13 @@ The balance is only correct if no extract is missing between that day and today.
 3. To filter, open **Filtrar**, select an account, a period and a category, then select **Ver**.
 4. To save the list, select **Descargar en CSV**.
 
-The totals are for what you select. Transfers and withdrawn cash have their own figures, because they are not spending or income. A refund makes the spending smaller.
+The totals are for what you select. A transfer counts as spending when it goes out and as income when it comes in. Withdrawn cash counts as spending when you withdraw it. A refund makes the spending smaller.
+
+### Choose what counts
+
+Open a transaction and select **No contar** to leave it out of your spending and income. To count it again, open it and select **Contar como gasto** or **Contar como ingreso**. To do this for every transaction with the same name, change the category to **No cuenta** and leave **Usarla siempre** selected.
+
+Buying shares or funds counts as spending in **Inversiones**, and selling them counts as income.
 
 ## Categories and rules
 
@@ -70,7 +88,7 @@ To change several transactions, select **Cambiar varios** below the list in **Mo
 
 To add a rule for some words of the bank text, go to **Más → Reglas**. The newest rule wins. A rule never changes a transaction that you changed by hand.
 
-When the same amount leaves one account and enters another within 5 days, **Movimientos** shows a possible transfer. Open it to accept or refuse each pair.
+When the same amount leaves one account and enters another within 5 days, **Movimientos** shows a possible transfer. Until you answer, it counts as spending in one account and as income in the other. If both accounts are yours, answer **Sí** to leave the pair out of your totals.
 
 ## Data and backups
 

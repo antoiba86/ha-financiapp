@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0
+
+- **Monthly budgets.** In **Más → Presupuestos**, write how much you want to spend in each category.
+  The page shows your average of the last months to help you.
+- **What is left.** **Inicio** shows how much is left in each budget, and warns you when you spend
+  more. Select a budget to see its transactions.
+- **Balance without writing it.** If the extract has no balance, the app adds up your transactions
+  from the first one. If an earlier extract is missing, it asks you for the balance.
+- **Cash counts as spending.** The cash that you withdraw is now in your spending, as **Efectivo
+  sacado**. This also changes the figures of the earlier months.
+- **Choose what counts.** A transfer now counts as spending when it goes out and as income when it
+  comes in. Open a transaction and select **No contar** to leave it out of your totals.
+- **Investments count.** Buying shares or funds is spending, in the new category **Inversiones**.
+  Selling them is income.
+
 ## 0.6.0
 
 - **Account balances.** **Inicio** shows the balance of each account and the total. Select an account

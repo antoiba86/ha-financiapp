@@ -150,6 +150,19 @@ MIGRATIONS = [
     ALTER TABLE accounts ADD COLUMN known_balance_cents INTEGER;
     ALTER TABLE accounts ADD COLUMN known_balance_on TEXT;
     """,
+    """
+    ALTER TABLE categories ADD COLUMN monthly_budget_cents INTEGER
+        CHECK (monthly_budget_cents > 0);
+
+    -- The user can have a category with this name already.
+    INSERT OR IGNORE INTO categories (name, kind) VALUES ('Inversiones', 'expense');
+    UPDATE categories SET key = 'investments' WHERE name = 'Inversiones';
+
+    -- Everything counts until the user says that it does not. Without a merchant, the app
+    -- classifies the transaction again when it starts.
+    UPDATE transactions SET type = 'normal', category_source = NULL, merchant = NULL
+        WHERE type = 'transfer' AND category_source = 'bank';
+    """,
 ]
 
 

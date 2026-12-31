@@ -5,7 +5,7 @@
 {% block content %}
 <h1>Traspasos</h1>
 {% if pairs %}
-<p>¿Has pasado este dinero de una cuenta tuya a otra? Los traspasos no cuentan como gastos ni ingresos.</p>
+<p>¿Has pasado este dinero de una cuenta tuya a otra? Ahora cuenta como gasto en una y como ingreso en la otra.</p>
 {% for pair in pairs %}
 <section class="card">
   <h2>{{ pair.amount_cents|money }}</h2>
@@ -14,8 +14,8 @@
     {{ side('Entra en', pair.in_account, pair.in_name, pair.in_on) }}
   </dl>
   <form class="actions" method="post" action="{{ url_for('answer_transfer', out_id=pair.out_id, in_id=pair.in_id) }}">
-    <button name="answer" value="yes">Sí, es un traspaso</button>
-    <button name="answer" value="no" class="secondary">No</button>
+    <button name="answer" value="yes">Sí, no contarlo</button>
+    <button name="answer" value="no" class="secondary">No, contarlo</button>
   </form>
 </section>
 {% endfor %}

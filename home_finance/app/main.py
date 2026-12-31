@@ -1,14 +1,14 @@
 """Flask app and routes."""
 
 import logging
-import sqlite3
 from datetime import date
 from pathlib import Path
 
 from flask import Flask, Response, abort, g, render_template, request
 
-from . import account_routes, category_routes, db, import_routes
+from . import account_routes, budget_routes, category_routes, db, import_routes
 from .categorise import classify_new
+from .context import get_db
 from .dates import format_date, format_month
 from .import_reader import ImportReader
 from .importers.extract import LayoutError, detect_layout, parse_extract
@@ -42,6 +42,8 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     classify_stored(database)
 
     app = Flask(__name__)
+    app.config["DATABASE"] = database
+    app.config["FILES"] = files
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
     # These routing redirects use absolute URLs, which are wrong behind ingress.
     app.url_map.strict_slashes = False
@@ -51,12 +53,6 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     app.jinja_env.filters["day"] = lambda value: format_date(date.fromisoformat(str(value)))
     app.jinja_env.filters["month"] = format_month
     build = build_id()
-
-    def get_db() -> sqlite3.Connection:
-        if "db" not in g:
-            g.db = db.connect(database)
-        connection: sqlite3.Connection = g.db
-        return connection
 
     @app.teardown_appcontext
     def close_db(_error: BaseException | None) -> None:
@@ -98,11 +94,14 @@ def create_app(data_dir: Path, allowed_ip: str | None = INGRESS_IP) -> Flask:
     for code in ERROR_MESSAGES:
         app.register_error_handler(code, error_page)
 
-    account_routes.register(app, get_db)
-    category_routes.register(app, get_db)
+    # The mutation test runs every test that calls a function, and it does not test a function with
+    # a decorator. So the pages are plain functions, and "register" only gives their addresses.
+    account_routes.register(app)
+    budget_routes.register(app)
+    category_routes.register(app)
     reader = ImportReader(database)
     app.extensions["import_reader"] = reader
-    import_routes.register(app, get_db, files, reader)
+    import_routes.register(app)
     # A restart can leave files that nobody has read.
     reader.wake()
 

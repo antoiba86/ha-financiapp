@@ -64,7 +64,10 @@ def test_every_page_opens_and_fits(app: Page):
         expect(app.get_by_role("heading", level=1)).to_have_text(link)
         expect(app.locator("nav [aria-current=page]")).to_have_text(link)
         check_layout(app)
-    for link in ("Cuentas", "Categorías", "Reglas", "Traspasos", "Ajustes", "Diagnóstico"):
+    more = (
+        "Cuentas", "Categorías", "Presupuestos", "Reglas", "Traspasos", "Ajustes", "Diagnóstico",
+    )  # fmt: skip
+    for link in more:
         app.get_by_role("navigation").get_by_role("link", name="Más").click()
         app.get_by_role("link", name=link).click()
         expect(app.get_by_role("heading", level=1)).to_have_text(link)
@@ -280,16 +283,25 @@ def test_categories_rules_and_transfers(app: Page):
 
     app.get_by_role("link", name="1 posible traspaso").click()
     check_layout(app, "posible traspaso")
-    app.get_by_role("button", name="Sí, es un traspaso").click()
+    app.get_by_role("button", name="Sí, no contarlo").click()
     expect(app.get_by_text("No hay posibles traspasos por revisar.")).to_be_visible()
     go_to(app, "Inicio")
     check_layout(app, "inicio con dos cuentas")
     go_to(app, "Movimientos")
     app.locator("summary", has_text="Filtrar").click()
-    app.locator("select[name=category]").select_option(label="Traspasos")
+    app.locator("select[name=category]").select_option(label="No cuentan")
     app.get_by_role("button", name="Ver").click()
     expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
     check_layout(app, "movimientos traspasos")
+    app.get_by_role("link", name="Envío a Ahorro").click()
+    check_layout(app, "movimiento que no cuenta")
+    app.get_by_role("button", name="Contar como gasto").click()
+    # The list shows only what does not count.
+    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(1)
+    go_to(app, "Movimientos")
+    app.get_by_role("link", name="Envío a Ahorro").click()
+    app.get_by_role("button", name="No contar").click()
+    expect(app.get_by_role("link", name="No cuenta")).to_have_count(2)
 
     # Several transactions at once.
     go_to(app, "Movimientos")
@@ -308,7 +320,31 @@ def test_categories_rules_and_transfers(app: Page):
     expect(shop.filter(has_text="Salud")).to_have_count(2)
     check_layout(app, "movimientos cambiados")
 
+    # A budget that is too small, and one with money left.
+    go_to(app, "Más", "Presupuestos")
+    app.get_by_label("Salud").fill("4")
+    app.get_by_label("Ocio").fill("1.000,50")
+    check_layout(app, "presupuestos escritos")
+    app.get_by_role("button", name="Guardar").click()
+    expect_heading(app, "Inicio")
+    health = app.get_by_role("link", name="Salud 4,50 € ⚠ 0,50 € más que el presupuesto de 4,00 €")
+    expect(health).to_be_visible()
+    expect(app.get_by_role("link", name="Quedan 1.000,50 € de 1.000,50 €")).to_be_visible()
+    check_layout(app, "inicio con presupuestos")
+    health.click()
+    expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
+    go_to(app, "Más", "Presupuestos")
+    for name in ("Salud", "Ocio"):
+        app.get_by_label(name).fill("")
+    app.get_by_role("button", name="Guardar").click()
+    expect(app.get_by_role("link", name="Poner presupuestos")).to_be_visible()
+
     # An account without a balance in its extract.
+    go_to(app, "Inicio")
+    app.get_by_role("link", name="Cuenta B Banco falso").click()
+    expect(app.locator(".hero")).to_contain_text("50,00 €")
+    expect(app.get_by_text("Es la suma de tus movimientos")).to_be_visible()
+    check_layout(app, "cuenta con saldo calculado")
     go_to(app, "Inicio")
     app.get_by_role("link", name="Cuenta A Banco falso").click()
     app.get_by_label("Saldo").fill("1.000,00")

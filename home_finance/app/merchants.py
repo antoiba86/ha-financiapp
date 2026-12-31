@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from .importers.columns import normalise
 from .known_shops import category_of_mcc, find_shop
 
+# Money that is not spending or income, because the user says so.
 TRANSFER = "transfer"
 CASH = "cash"
 UNNAMED_TRANSFER = "Transferencia"
@@ -22,8 +23,8 @@ SMALL_WORDS = {"de", "del", "la", "las", "el", "los", "y", "e", "en", "a"}
 
 TRADE_REPUBLIC_PERSON = re.compile(r"^(?:Incoming transfer from|Outgoing transfer for) (.+?) \(")
 TRADE_REPUBLIC_TYPES = {
-    "BUY": TRANSFER,
-    "SELL": TRANSFER,
+    "BUY": "investments",
+    "SELL": "income",
     "INTEREST_PAYMENT": "income",
     "DIVIDEND": "income",
     "BENEFITS_SAVEBACK": "income",
@@ -33,7 +34,7 @@ TRADE_REPUBLIC_TYPES = {
 @dataclass(frozen=True)
 class Merchant:
     name: str
-    # A category key, TRANSFER, CASH or None when nothing is known.
+    # A category key, CASH or None when nothing is known.
     suggestion: str | None = None
 
 
@@ -87,7 +88,7 @@ def _bbva(parts: list[str]) -> Merchant:
         return _shop(parts[0].strip()[len("adeudo ") :])
     if concept.startswith(("transferencia ", "abono por transferencia ")):
         if normalise(detail).startswith("traspaso entre cuentas"):
-            return Merchant("Traspaso entre cuentas", TRANSFER)
+            return Merchant("Traspaso entre cuentas")
         return _shop(UNNAMED_TRANSFER if not detail or NO_NAME.match(detail) else detail)
     return _shop(parts[0])
 

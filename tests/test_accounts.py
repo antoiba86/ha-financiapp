@@ -75,9 +75,9 @@ def test_the_days_before_the_first_balance_are_calculated(database):
 
 
 def test_no_balance(database):
-    assert days(database) is None
-    store(database, ("2031-01-01", 50, None))
-    assert days(database) is None
+    assert read_balance(database, 1) is None
+    store(database, ("2031-01-01", -50, None))
+    assert read_balance(database, 1) is None
 
 
 @given(st.lists(st.tuples(st.integers(0, 5), st.integers(-9, 9).filter(bool)), min_size=1))
@@ -101,6 +101,44 @@ def test_the_chain_gives_the_real_balance_of_each_day(tmp_path_factory, movement
     )
     assert days(connection) == list(expected.items())
     connection.close()
+
+
+# --- the sum of the transactions ---
+
+
+def test_the_transactions_give_the_balance(client, database):
+    store(database, ("2031-03-15", -4000, None), ("2031-03-01", 10000, None))
+    store(database, ("2031-03-15", -6000, None))
+    assert days(database) == [("2031-03-01", 10000), ("2031-03-15", 0)]
+    page = text(client.get("/accounts/1"))
+    assert "<small>Saldo a 15/03/2031</small>0,00 €" in page
+    assert "Es la suma de tus movimientos desde el 01/03/2031, empezando en 0,00 €." in page
+    assert "<summary>Corregir el saldo</summary>" in page and "no trae el saldo" not in page
+    assert "hasta el 15/03/2031 · saldo calculado</small>" in home(client)
+    # The balance that the user writes wins.
+    write(client, "5,00", on="2031-03-15")
+    assert days(database) == [("2031-03-01", 10500), ("2031-03-15", 500)]
+    assert "Es la suma" not in text(client.get("/accounts/1"))
+    assert "saldo calculado" not in home(client)
+
+
+def test_a_missing_extract_gives_no_sum(client, database):
+    # The end is above zero, but the account cannot be below zero on the second day.
+    store(
+        database, ("2031-03-01", 100, None), ("2031-03-02", -101, None), ("2031-03-03", 900, None)
+    )
+    assert days(database) is None
+    page = text(client.get("/accounts/1"))
+    assert "Tus movimientos suman menos de 0,00 € algún día" in page
+    # The extract that was missing gives the balance.
+    store(database, ("2031-02-01", 1, None))
+    assert days(database)[-1] == ("2031-03-03", 900)
+    assert "suman menos" not in text(client.get("/accounts/1"))
+
+
+def test_an_empty_account_has_no_sum(client, database):
+    page = text(client.get("/accounts/1"))
+    assert "no trae el saldo" in page and "suman menos" not in page
 
 
 # --- the balance that the user writes ---
@@ -372,3 +410,11 @@ def test_change_several_on_the_second_page(client, database, monkeypatch):
     page = text(client.get("/transactions/edit?page=2"))
     assert re.findall(r'name="id" value="(\d+)"', page) == ["3"]
     assert "Son los de la página 2 de 2." in page
+
+
+def test_change_several_names_the_account_when_the_list_has_more_than_one(client, database):
+    add(database, "2031-03-02", -500)
+    assert "<small>Común</small>" in text(client.get("/transactions/edit"))
+    assert "<small>Común</small>" not in text(client.get("/transactions/edit?account=1"))
+    database.execute("DELETE FROM accounts WHERE id = 2")
+    assert "<small>Común</small>" not in text(client.get("/transactions/edit"))

@@ -16,7 +16,7 @@ PAGE_SIZE = 200
 MAX_TEXT_LENGTH = 60
 SPECIAL_CATEGORIES = {
     "none": "Sin categoría",
-    "transfer": "Traspasos",
+    "transfer": "No cuentan",
     "cash": "Efectivo sacado",
 }
 
@@ -87,7 +87,8 @@ FROM = (
 # Money received in an expense category is a refund, so it makes the spending smaller. Without a
 # category, only the sign can decide.
 IS_INCOME = "type = 'normal' AND coalesce(kind = 'income', amount_cents > 0)"
-IS_SPENDING = "type = 'normal' AND coalesce(kind = 'expense', amount_cents < 0)"
+# Withdrawn cash is spending, because the app does not see what the cash buys.
+IS_SPENDING = "(type = 'cash' OR type = 'normal' AND coalesce(kind = 'expense', amount_cents < 0))"
 
 
 def _read_cents(text: str) -> int | None:
