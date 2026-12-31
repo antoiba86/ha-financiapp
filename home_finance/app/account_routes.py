@@ -79,6 +79,8 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
                 (dates.format_date(day), format_amount(cents))
                 for day, cents in (chart.points if chart else [])
             ],
+            started=dates.format_date(balance.days[0][0]) if balance else None,
+            incomplete=balance is None and _has_transactions(connection, account_id),
             months=month_ends(balance, month_rule(connection)) if balance else [],
             today=dates.today().isoformat(),
             form=request.form,
@@ -136,3 +138,10 @@ def register(app: Flask, get_db: Callable[[], sqlite3.Connection]) -> None:
             return settings_page("Elige un día de la lista."), 422
         save_month_start(get_db(), day)
         return redirect(url_for("settings"), 303)
+
+
+def _has_transactions(connection: sqlite3.Connection, account_id: int) -> bool:
+    row = connection.execute(
+        "SELECT EXISTS (SELECT 1 FROM transactions WHERE account_id = ?)", (account_id,)
+    ).fetchone()
+    return bool(row[0])

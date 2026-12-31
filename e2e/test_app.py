@@ -332,6 +332,11 @@ def test_categories_rules_and_transfers(app: Page):
 
     # An account without a balance in its extract.
     go_to(app, "Inicio")
+    app.get_by_role("link", name="Cuenta B Banco falso").click()
+    expect(app.locator(".hero")).to_contain_text("50,00 €")
+    expect(app.get_by_text("Es la suma de tus movimientos")).to_be_visible()
+    check_layout(app, "cuenta con saldo calculado")
+    go_to(app, "Inicio")
     app.get_by_role("link", name="Cuenta A Banco falso").click()
     app.get_by_label("Saldo").fill("1.000,00")
     check_layout(app, "cuenta sin saldo")

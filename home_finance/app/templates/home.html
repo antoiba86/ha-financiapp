@@ -94,7 +94,7 @@
   <h2>Tus cuentas</h2>
   <ul class="list links">
     {% for account in accounts %}
-    <li><a href="{{ url_for('account_detail', account_id=account.id) }}"><span><strong>{{ account.name }}</strong><small>{{ account.bank }}{% if account.last_on %} · hasta el {{ account.last_on|day }}{% endif %}</small></span><span class="amount">{% if balances[account.id] %}{{ balances[account.id].cents|money }}{% else %}Añadir saldo{% endif %}</span></a></li>
+    <li><a href="{{ url_for('account_detail', account_id=account.id) }}"><span><strong>{{ account.name }}</strong><small>{{ account.bank }}{% if account.last_on %} · hasta el {{ account.last_on|day }}{% endif %}{% if balances[account.id] and balances[account.id].from_zero %} · saldo calculado{% endif %}</small></span><span class="amount">{% if balances[account.id] %}{{ balances[account.id].cents|money }}{% else %}Añadir saldo{% endif %}</span></a></li>
     {% endfor %}
   </ul>
   {% if total is not none %}<dl class="total"><dt>Total</dt><dd><strong>{{ total|money }}</strong></dd></dl>{% endif %}

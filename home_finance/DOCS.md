@@ -61,9 +61,9 @@ The budget is the same for every month. If you change it, the earlier months use
 
 **Inicio** shows the balance of each account. Select an account to see its chart and the balance at the end of each month. Touch the chart to see the balance of a day.
 
-Some banks, such as Trade Republic, do not give the balance in the extract. To add it, open the account, write the balance and the day, then select **Guardar**. The app calculates the other days from your transactions.
+Some banks, such as Trade Republic, do not give the balance in the extract. The app then adds up all the transactions of the account, starting from zero. This is correct when you import every transaction since you opened the account.
 
-The balance is only correct if no extract is missing between that day and today.
+If the balance is different from the one in your bank, or if the app cannot calculate it, an earlier extract is missing. Import that extract, or open the account, write the balance and the day, then select **Guardar**. The app calculates the other days from your transactions.
 
 ## See your transactions
 

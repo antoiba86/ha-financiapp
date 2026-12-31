@@ -6,6 +6,8 @@
   The page shows your average of the last months to help you.
 - **What is left.** **Inicio** shows how much is left in each budget, and warns you when you spend
   more. Select a budget to see its transactions.
+- **Balance without writing it.** If the extract has no balance, the app adds up your transactions
+  from the first one. If an earlier extract is missing, it asks you for the balance.
 
 ## 0.6.0
 
