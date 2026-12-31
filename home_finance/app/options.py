@@ -16,6 +16,7 @@ class Options:
 
     intake_token: str | None = None
     model: Model | None = None
+    sensors: bool = False
 
 
 def read_options(path: Path) -> Options:
@@ -31,4 +32,4 @@ def read_options(path: Path) -> Options:
         token = ""
     url = str(options.get("ollama_url") or "").strip().rstrip("/")
     name = str(options.get("vision_model") or "").strip() or DEFAULT_MODEL
-    return Options(token or None, Model(url, name) if url else None)
+    return Options(token or None, Model(url, name) if url else None, options.get("sensors") is True)

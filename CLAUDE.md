@@ -31,7 +31,7 @@ Answers (December 2026): HA OS, so the Supervisor is available. Banks are BBVA (
 
 - Python 3, Flask, waitress, Jinja templates, a little plain JavaScript.
 - SQLite in WAL mode at `/data/finance.db`. Originals in `/data/files/`.
-- `openpyxl` for XLSX, `xlrd` for XLS, `httpx` for Ollama, `pillow` and `pillow-heif` for photos, `pypdf` for PDF, `pytest` for tests.
+- `openpyxl` for XLSX, `xlrd` for XLS, `httpx` for Ollama, `paho-mqtt` for the sensors, `pillow` and `pillow-heif` for photos, `pypdf` for PDF, `pytest` for tests.
 - No pandas, no Node build step, no separate database server.
 - Charts: a small library stored in the repo, or plain SVG.
 
@@ -58,6 +58,8 @@ home_finance/
     categorise.py
     tickets/         # Ollama client, prompts, validation, queue
     matching.py
+    sensors.py       # totals and MQTT discovery
+    publisher.py     # connection to the broker
     reports.py
     templates/
     static/
@@ -74,7 +76,7 @@ tests/
 - Do not publish any port on the host.
 - `backup: cold`, so SQLite is copied while the app is stopped.
 - Show the version and build id in the interface. Rebuilds of local apps have been reported to keep old files.
-- Add each option in the phase that first uses it. Options: `ollama_url` (url, optional), `vision_model` (str, optional), `text_model` (str, optional), `intake_token` (password, optional).
+- Add each option in the phase that first uses it. Options: `ollama_url` (url, optional), `vision_model` (str, optional), `text_model` (str, optional), `intake_token` (password, optional), `sensors` (bool, optional).
 - Provide a dev mode that runs outside HA with a local data folder and no IP check. It must be off by default and impossible to enable from the HA options. It lives in `dev.py`, which is never copied into the image.
 
 ## Money and data rules
@@ -211,6 +213,8 @@ Done when:
 - The bot answers with shop, total and status, and accepts only my chat ID.
 - Weekly spending summary sent by the bot.
 - Sensors: monthly spending, spending per category, budget left, tickets to review. Use MQTT discovery if a broker is available; otherwise propose an alternative. Sensors contain totals only, never individual transactions, because HA stores their history.
+  The Supervisor gives the connection to Mosquitto (`services: mqtt:want`), so no option holds a password.
+  Discovery is not retained: the app sends it again when HA starts. A `unique_id` never changes.
 - Put YAML that cannot live in the HA interface in `packages/finance.yaml`. Automations, scripts and helpers are created in the interface, so give them to me ready to paste.
 
 ### Phase 5: extras

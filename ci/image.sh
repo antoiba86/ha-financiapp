@@ -11,7 +11,7 @@ esac
 name="hf-ci-$$"
 app_ip=172.30.33.10
 cleanup() {
-  docker rm -f "$name" "$name-proxy" >/dev/null 2>&1 || true
+  docker rm -f "$name" "$name-proxy" "$name-mqtt" "$name-supervisor" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
   docker volume rm "$name" >/dev/null 2>&1 || true
   docker image rm "$name" >/dev/null 2>&1 || true
@@ -27,7 +27,7 @@ fail() {
 start() {
   docker rm -f "$name" >/dev/null 2>&1 || true
   docker run -d --name "$name" --platform "$platform" --network "$name" --ip "$app_ip" \
-    -v "$name:/data" "$name" >/dev/null
+    -e SUPERVISOR_TOKEN=invented-token -v "$name:/data" "$name" >/dev/null
   for _ in $(seq 60); do
     if docker logs "$name" 2>&1 | grep "Serving on" >/dev/null; then return 0; fi
     if [ "$(docker inspect -f '{{.State.Running}}' "$name")" = false ]; then

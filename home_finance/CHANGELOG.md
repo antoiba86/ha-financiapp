@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0
+
+- **Sensors.** Home Assistant can show your totals, such as the spending of the month and the budget left.
+  Turn on **Sensors** in the options of the app. You need the Mosquitto app.
+- **Weekly summary.** The guide has an automation that sends you the spending of the week on Telegram.
+
 ## 0.15.0
 
 - **Tickets and their bank charge.** The app links a ticket to its charge when the amount, the date and

@@ -13,3 +13,8 @@ configuration:
     name: Model for tickets
     description: >-
       A model in Ollama that reads images. If it is empty, the app uses qwen3-vl:8b-instruct.
+  sensors:
+    name: Sensors
+    description: >-
+      Shows your totals as sensors of Home Assistant. It needs the Mosquitto app.
+      The totals leave this app, but a transaction never does.

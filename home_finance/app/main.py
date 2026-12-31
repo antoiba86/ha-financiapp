@@ -26,6 +26,7 @@ from .ingress import INGRESS_IP, IngressPrefix, is_internal
 from .matching import link_clear
 from .money import format_amount
 from .options import Options, read_options
+from .publisher import SensorPublisher
 from .tickets.queue import Reader, TicketReader
 from .version import app_version, build_id
 
@@ -48,6 +49,7 @@ def create_app(
     allowed_ip: str | None = INGRESS_IP,
     intake_token: str | None = None,
     model: Reader | None = None,
+    sensors: bool = False,
 ) -> Flask:
     """Build the app. Only dev.py and the tests pass allowed_ip=None."""
     data_dir = Path(data_dir)
@@ -130,6 +132,8 @@ def create_app(
     app.extensions["ticket_reader"] = ticket_reader
     ticket_routes.register(app)
     ticket_reader.start()
+    publisher = SensorPublisher(database, sensors)
+    publisher.start()
 
     @app.get("/more")
     def more() -> str:
@@ -137,7 +141,9 @@ def create_app(
 
     @app.get("/diagnostics")
     def diagnostics() -> str:
-        return render_template("diagnostics.html", database=database_info(), upload=None)
+        return render_template(
+            "diagnostics.html", database=database_info(), sensors=publisher.status, upload=None
+        )
 
     @app.post("/diagnostics/upload")
     def test_upload() -> str:
@@ -148,7 +154,11 @@ def create_app(
             data = file.read()
             upload = {"name": file.filename, "bytes": len(data), **describe_extract(data)}
         return render_template(
-            "diagnostics.html", database=database_info(), upload=upload, missing=upload is None
+            "diagnostics.html",
+            database=database_info(),
+            sensors=publisher.status,
+            upload=upload,
+            missing=upload is None,
         )
 
     @app.get("/diagnostics/download")
@@ -202,7 +212,12 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     options: Options = read_options(DATA_DIR / "options.json")
-    app = create_app(DATA_DIR, intake_token=options.intake_token, model=options.model)
+    app = create_app(
+        DATA_DIR,
+        intake_token=options.intake_token,
+        model=options.model,
+        sensors=options.sensors,
+    )
     logging.info("Version %s, build %s, listening on port %s", app_version(), build_id(), PORT)
     serve(
         app,

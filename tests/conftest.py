@@ -10,6 +10,7 @@ from werkzeug.routing import Rule
 from app import db
 from app.import_reader import ImportReader
 from app.main import create_app
+from app.publisher import SensorPublisher
 from app.tickets.queue import TicketReader
 from app.version import build_id
 
@@ -75,6 +76,7 @@ def new_app(data_dir: Path, **options):
         patch.setattr("app.main.classify_stored", lambda path: None)
         patch.setattr(ImportReader, "wake", lambda self: None)
         patch.setattr(TicketReader, "start", lambda self: None)
+        patch.setattr(SensorPublisher, "start", lambda self: None)
         app = create_app(data_dir, **options)
     app.jinja_env.bytecode_cache = SharedTemplates()
     return app
