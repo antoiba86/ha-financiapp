@@ -169,7 +169,7 @@ def test_import_and_undo(app: Page):
     app.get_by_role("link", name="Sin categoría 5,00 €").click()
     expect(app.get_by_role("main").get_by_role("listitem")).to_have_count(2)
     go_to(app, "Inicio")
-    app.get_by_role("main").get_by_role("link", name=f"{account} Banco falso").click()
+    app.locator(".accounts a", has_text=account).click()
     expect(app.get_by_text("Saldo a 04/02/2031")).to_be_visible()
     app.get_by_role("img", name="Saldo de cada día").hover(position={"x": 1, "y": 80})
     expect(app.locator("output")).to_have_text("01/02/2031 · 1.100,21 €")
@@ -341,12 +341,12 @@ def test_categories_rules_and_transfers(app: Page):
 
     # An account without a balance in its extract.
     go_to(app, "Inicio")
-    app.get_by_role("link", name="Cuenta B Banco falso").click()
+    app.locator(".accounts a", has_text="Cuenta B").click()
     expect(app.locator(".hero")).to_contain_text("50,00 €")
     expect(app.get_by_text("Es la suma de tus movimientos")).to_be_visible()
     check_layout(app, "cuenta con saldo calculado")
     go_to(app, "Inicio")
-    app.get_by_role("link", name="Cuenta A Banco falso").click()
+    app.locator(".accounts a", has_text="Cuenta A").click()
     app.get_by_label("Saldo").fill("1.000,00")
     check_layout(app, "cuenta sin saldo")
     app.get_by_role("button", name="Guardar").click()

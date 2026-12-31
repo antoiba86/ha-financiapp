@@ -17,7 +17,16 @@ from .context import get_db
 from .importers.columns import normalise
 from .merchants import CASH, TRANSFER
 from .periods import LAST_MONTHS, format_period, shift_month
-from .reports import compare, spending_by_category, spending_by_month
+from .reports import (
+    SPARK_HEIGHT,
+    SPARK_WIDTH,
+    TREND_MONTHS,
+    compare,
+    spark_path,
+    spending_and_income,
+    spending_by_category,
+    spending_by_month,
+)
 from .settings import month_rule
 from .transactions import (
     PAGE_SIZE,
@@ -46,6 +55,7 @@ def register(app: Flask) -> None:
     app.jinja_env.globals["kinds"] = KINDS
     app.jinja_env.globals["last_months"] = list(LAST_MONTHS)
     app.jinja_env.filters["period"] = format_period
+    app.jinja_env.filters["spark"] = spark_path
     app.get("/")(home)
     app.get("/transactions")(transactions)
     app.get("/transactions/edit")(edit_transactions)
@@ -105,13 +115,17 @@ def home() -> str:
     ).fetchall()
     balances = {row["id"]: read_balance(connection, row["id"]) for row in accounts}
     known = [balance.cents for balance in balances.values() if balance]
-    total = sum(known) if len(known) == len(accounts) > 1 else None
+    total = sum(known) if known else None
+    balance_data = {
+        "accounts": accounts,
+        "balances": balances,
+        "total": total,
+        "missing": [row["name"] for row in accounts if not balances[row["id"]]],
+    }
     rule = month_rule(connection)
     months = list_months(connection, rule)
     if not months:
-        return render_template(
-            "home.html", accounts=accounts, balances=balances, total=total, months=months
-        )
+        return render_template("home.html", months=months, **balance_data)
     today = dates.today()
     this_month = rule.month_of(today)
     newest, oldest = max(months[0], this_month), months[-1]
@@ -131,12 +145,16 @@ def home() -> str:
     # A budget is for one month.
     spent = {bar.key: bar.cents for bar in by_category}
     budgets = list_budgets(connection, spent) if single else []
+    if single:
+        ends = shift_month(period, 1 - TREND_MONTHS), period
+    else:
+        ends = rule.month_of(date.fromisoformat(first)), rule.month_of(date.fromisoformat(last))
     days_left = (date.fromisoformat(last) - today).days + 1 if period == this_month else None
     return render_template(
         "home.html",
-        accounts=accounts,
-        balances=balances,
-        total=total,
+        **balance_data,
+        trend=spending_and_income(connection, *ends, rule, this_month),
+        spark_size=(SPARK_WIDTH, SPARK_HEIGHT),
         months=months,
         years=list_years(months),
         period=period,

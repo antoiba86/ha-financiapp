@@ -132,11 +132,11 @@ Initial categories, editable: Supermercado, Restaurantes, Vivienda, Suministros,
 ## Interface
 
 - Design for the phone first, then widen for desktop. Most use is inside the HA phone app.
-- Bottom navigation on the phone: Inicio, Movimientos, Importar, Más. No sideways scrolling and no hidden swipe actions.
-- Home: month total first, then what needs attention, spending by category as bars, and recent transactions.
+- Bottom navigation on every screen: Inicio, Movimientos, Importar, Más. No sideways scrolling and no hidden swipe actions.
+- Home: total balance first, then four figures of the month (spending, income, difference, budget left), what needs attention, budgets, spending by category as bars, and recent transactions.
 - Compare the current month with the same days of the previous month.
 - Every total opens the transactions behind it.
-- Touch targets of at least 44 px, system fonts, light and dark mode. Never use colour alone to carry meaning.
+- Touch targets of at least 44 px, system fonts, always dark. Green means better and amber is a warning. Never use colour alone to carry meaning.
 
 ## Tickets
 

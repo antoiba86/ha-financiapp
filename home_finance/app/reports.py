@@ -6,7 +6,12 @@ from datetime import date
 
 from .dates import format_month
 from .periods import MonthRule, format_days, is_month, shift_month
-from .transactions import FROM, IS_SPENDING, SPECIAL_CATEGORIES, Filters, Totals, add_up
+from .transactions import FROM, IS_INCOME, IS_SPENDING, SPECIAL_CATEGORIES, Filters, Totals, add_up
+
+SPARK_WIDTH = 100
+SPARK_HEIGHT = 34
+SPARK_MARGIN = 2
+TREND_MONTHS = 6
 
 
 @dataclass(frozen=True)
@@ -22,10 +27,37 @@ class Bar:
 
 @dataclass(frozen=True)
 class Comparison:
-    """The spending against the same days of the month before."""
+    """How much more there is than in the same days of the month before."""
 
-    difference_cents: int
+    spending_cents: int
+    income_cents: int
     days: str
+
+    @property
+    def saved_cents(self) -> int:
+        return self.income_cents - self.spending_cents
+
+
+@dataclass(frozen=True)
+class Trend:
+    """The complete months of a small line chart, from the oldest to the newest."""
+
+    first_month: str
+    last_month: str
+    spending: list[int]
+    income: list[int]
+
+    @property
+    def months(self) -> str:
+        """Name the months, such as "De julio a noviembre". The years appear when they differ."""
+        names = [format_month(month).lower() for month in (self.first_month, self.last_month)]
+        if self.first_month[:4] == self.last_month[:4]:
+            names = [name.split()[0] for name in names]
+        return f"De {names[0]} a {names[1]}"
+
+    @property
+    def saved(self) -> list[int]:
+        return [income - spent for income, spent in zip(self.income, self.spending, strict=True)]
 
 
 def make_bars(rows: list[tuple[str, str, int]]) -> list[Bar]:
@@ -92,4 +124,46 @@ def compare(
     earlier = add_up(connection, Filters(first=first.isoformat(), last=last.isoformat()))
     if not earlier.count:
         return None
-    return Comparison(earlier.spending_cents - totals.spending_cents, days)
+    return Comparison(
+        earlier.spending_cents - totals.spending_cents,
+        totals.income_cents - earlier.income_cents,
+        days,
+    )
+
+
+def spark_path(values: list[int]) -> str:
+    """Draw the values from left to right in a box of SPARK_WIDTH x SPARK_HEIGHT."""
+    lowest, highest = min(values), max(values)
+    room = SPARK_HEIGHT - 2 * SPARK_MARGIN
+    points = []
+    for index, value in enumerate(values):
+        x = index * SPARK_WIDTH // (len(values) - 1)
+        # Equal values give a line in the middle.
+        up = (value - lowest) * room // (highest - lowest) if highest > lowest else room // 2
+        points.append(f"{x} {SPARK_HEIGHT - SPARK_MARGIN - up}")
+    return "M" + "L".join(points)
+
+
+def spending_and_income(
+    connection: sqlite3.Connection, first: str, last: str, rule: MonthRule, this_month: str
+) -> Trend | None:
+    """Return the months from `first` to `last`. One month is not a line, so it gives None.
+
+    The current month is not complete, and a line that falls at its end would be wrong. A month
+    before the first transaction does not count. A later one without transactions is zero.
+    """
+    last = min(last, shift_month(this_month, -1))
+    dates = Filters(first=rule.first_day(first).isoformat(), last=rule.last_day(last).isoformat())
+    rows = connection.execute(
+        f"SELECT {rule.sql}, -coalesce(sum(amount_cents) FILTER (WHERE {IS_SPENDING}), 0), "
+        f"coalesce(sum(amount_cents) FILTER (WHERE {IS_INCOME}), 0) {FROM} GROUP BY 1 ORDER BY 1",
+        dates.values,
+    )
+    known = {month: (spent, income) for month, spent, income in rows}
+    if not known or min(known) == last:
+        return None
+    months = [min(known)]
+    while months[-1] < last:
+        months.append(shift_month(months[-1], 1))
+    spending, income = zip(*(known.get(month, (0, 0)) for month in months), strict=True)
+    return Trend(months[0], last, list(spending), list(income))

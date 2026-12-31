@@ -2,7 +2,7 @@ import re
 from datetime import date
 
 import pytest
-from test_home import TODAY, add, home
+from test_home import TODAY, add, figure, home
 from test_import import text
 
 from app import categorise, dates, db
@@ -66,10 +66,10 @@ def test_budget_figures():
     assert (refund.left_cents, refund.used) == (20500, 0)
 
 
-def test_the_total_needs_two_budgets():
+def test_the_total_of_the_budgets():
     first, second = Budget("1", "A", 20000, 10000), Budget("2", "B", 5000, 7000)
     assert add_budgets([]) is None
-    assert add_budgets([first]) is None
+    assert add_budgets([first]) == Budget("", "Total", 20000, 10000)
     assert add_budgets([first, second]) == Budget("", "Total", 25000, 17000)
 
 
@@ -141,7 +141,7 @@ def test_home_shows_what_is_left(client, database):
     add(database, "2031-03-05", -7000, "Ret. efectivo a debito")
     add(database, "2031-02-05", -2500, "Mercadona")
     page = home(client)
-    assert card(page) is None and "Poner presupuestos</a>" in page
+    assert card(page) is None and "Poner presupuestos</small>" in page and "Sin definir" in page
     categorise.choose(database, 3, Target(categorise.NORMAL, RESTAURANTS), False)
     save(client, b1="50", b2="90", b3="700")
     page = home(client)
@@ -152,7 +152,10 @@ def test_home_shows_what_is_left(client, database):
         (f"{link}1", "Supermercado", "40,00 €", "80", False, "Quedan 10,00 € de 50,00 €"),
         (f"{link}3", "Vivienda", "0,00 €", "0", False, "Quedan 700,00 € de 700,00 €"),
     ]  # fmt: skip
-    assert "<strong>Quedan 701,00 € de 840,00 €</strong>" in page
+    assert figure(page, "Presupuesto libre") == "701,00 €"
+    assert "<small>139,00 € de 840,00 €</small>" in page
+    assert '<rect width="16%" height="100%" rx="3"/>' in page
+    assert '<small class="warning">⚠ 1 categoría por encima</small>' in page
     assert "Quedan 12 días de este mes, con hoy" in page
     assert "Cambiar los presupuestos</a>" in page and "Poner presupuestos" not in page
     # An earlier month uses its own spending, and has no days left.
@@ -163,12 +166,16 @@ def test_home_shows_what_is_left(client, database):
     assert card(home(client, "3m")) is None
 
 
-def test_one_budget_has_no_total(client, database):
+def test_a_budget_that_is_spent(client, database):
     add(database, "2031-03-02", -5000, "Mercadona")
     save(client, b1="50")
     page = home(client)
     assert rows(page)[0][3:] == ("100", False, "Quedan 0,00 € de 50,00 €")
-    assert "<strong>Quedan" not in card(page)
+    assert figure(page, "Presupuesto libre") == "0,00 €" and "por encima" not in page
+    save(client, b1="40", b2="1")
+    page = home(client)
+    assert figure(page, "Presupuesto libre") == "-9,00 €"
+    assert '<rect width="100%" height="100%" rx="3" class="over"/>' in page
 
 
 def test_the_last_day_of_the_month(client, database, monkeypatch):

@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from test_home import add, heading, hero, home
+from test_home import add, figure, heading, hero, home
 from test_import import text
 
 from app import dates, db
@@ -153,7 +153,7 @@ def test_a_written_balance_gives_the_others(client, database):
     page = text(client.get("/accounts/1"))
     assert "El extracto de A no trae el saldo." in page and "<h2>Añadir el saldo</h2>" in page
     assert 'name="on" value="2031-03-20" max="2031-03-20"' in page
-    assert ">Añadir saldo</span>" in home(client)
+    assert "Común <strong>Añadir saldo</strong>" in home(client)
     response = write(client, "1.000,00")
     assert response.status_code == 303
     assert response.headers["Location"] == f"{INGRESS_PATH}/accounts/1"
@@ -221,15 +221,21 @@ def test_an_account_that_does_not_exist(client, database):
     assert write(client, "", account=9).status_code == 404
 
 
-def test_the_total_needs_every_balance(client, database):
+def test_the_total_names_the_missing_balances(client, database):
+    page = home(client)
+    assert "Saldo total" not in page and "Saldo sin contar" not in page and "Falta el" not in page
     store(database, ("2031-03-01", -100, 5000))
     page = home(client)
-    assert '<span class="amount">50,00 €</span>' in page and "<dt>Total</dt>" not in page
+    assert '<p class="hero"><small>Saldo sin contar todas las cuentas</small>50,00 €</p>' in page
+    assert "⚠ Falta el saldo de Ahorro</p>" in page
     assert f'<a href="{INGRESS_PATH}/accounts/2">' in page
+    assert "Común <strong>50,00 €</strong>" in page
     write(client, "7,50", account=2)
-    assert "<dt>Total</dt><dd><strong>57,50 €</strong></dd>" in home(client)
+    page = home(client)
+    assert '<p class="hero"><small>Saldo total</small>57,50 €</p>' in page
+    assert "Falta el saldo" not in page
     database.execute("DELETE FROM accounts WHERE id = 2")
-    assert "<dt>Total</dt>" not in home(client)
+    assert "<small>Saldo total</small>50,00 €" in home(client)
 
 
 # --- the chart ---
@@ -313,7 +319,7 @@ def test_the_month_start_changes_every_page(client, database):
     page = text(client.get("/transactions?month=2031-03"))
     assert re.findall(r"<small>(\d\d/\d\d/\d{4}) ·", page) == ["02/03/2031", "27/02/2031"]
     page = home(client, "3m")
-    assert "Una media de 13,00 € al mes" in page
+    assert figure(page, "Media de gastos al mes") == "13,00 €"
     client.post("/settings", data={"month_start": "1"})
     assert hero(home(client)) == "5,00 €"
 
