@@ -6,6 +6,7 @@
   category, account and amount. On a phone it is a list, and money that comes in is green with a plus sign.
 - **Filters always visible.** The dates, category and account are above the list. The list changes
   when you select one.
+- **Clear totals.** Your income and spending are in large numbers, each one below its name.
 - **Help when nothing matches.** The page names the filters that you use. It can remove them or
   search in all the dates.
 

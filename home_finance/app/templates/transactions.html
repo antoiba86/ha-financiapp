@@ -38,12 +38,12 @@
 <a class="card notice" href="{{ url_for('transfers') }}">{{ plural(suggested, 'posible traspaso', 'posibles traspasos') }} entre tus cuentas. Revisar</a>
 {% endif %}
 {% if rows %}
-<dl class="sum">
-  <div><dt>Movimientos</dt><dd>{{ totals.count }}</dd></div>
+<dl class="card sum">
+  <div><dt>Ingresos</dt><dd>{{ totals.income_cents|money }}</dd></div>
   <div><dt>Gastos</dt><dd>{{ (-totals.spending_cents)|money }}</dd></div>
   {% if totals.cash_cents %}<div><dt>De ellos, efectivo sacado</dt><dd>{{ (-totals.cash_cents)|money }}</dd></div>{% endif %}
-  <div><dt>Ingresos</dt><dd>{{ totals.income_cents|money }}</dd></div>
   {% if totals.transfer_count %}<div><dt>No cuentan</dt><dd>{{ totals.transfer_cents|money }}</dd></div>{% endif %}
+  <div><dt>Movimientos</dt><dd>{{ totals.count }}</dd></div>
 </dl>
 {% if totals.transfer_count %}<p class="muted">Para contar un movimiento o no, ábrelo.</p>{% endif %}
 {% if filters.arguments %}<a class="more" href="{{ url_for('transactions') }}">Quitar los filtros</a>{% endif %}

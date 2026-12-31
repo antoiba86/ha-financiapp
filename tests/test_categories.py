@@ -232,6 +232,9 @@ def test_refunds_transfers_and_cash_in_the_totals(client, database):
         "De ellos, efectivo sacado": "60,00 €",
         "No cuentan": "-70,00 €",
     }
+    assert list(figures(page)) == [
+        "Ingresos", "Gastos", "De ellos, efectivo sacado", "No cuentan", "Movimientos",
+    ]  # fmt: skip
     assert "Para contar un movimiento o no, ábrelo." in page
     for category, count in (("1", 2), ("none", 2), ("cash", 1), ("transfer", 1), ("x", 7)):
         page = text(client.get(f"/transactions?category={category}"))

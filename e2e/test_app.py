@@ -168,6 +168,11 @@ def test_import_and_undo(app: Page):
     expect(app).to_have_url(re.compile(r"month=2031-02&category=&account=$"))
     expect(table_rows(app)).to_have_count(3)
     check_layout(app, "movimientos filtrados")
+    # Each total is below its name.
+    for name in ("Ingresos", "Gastos", "Movimientos"):
+        total = app.locator(".sum div", has_text=name)
+        label, number = (total.locator(tag).bounding_box() for tag in ("dt", "dd"))
+        assert number["y"] >= label["y"] + label["height"] and number["x"] == label["x"]
     # The link covers the whole row. Force clicks what is at that point, as a finger does.
     table_rows(app).first.locator(".amount").click(force=True)
     expect_heading(app, "Movimiento")
