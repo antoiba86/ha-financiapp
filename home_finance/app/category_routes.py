@@ -9,7 +9,7 @@ from typing import Any
 from flask import Flask, abort, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
-from . import categorise, dates, imports
+from . import categorise, dates, imports, matching
 from .balances import read_balance
 from .budgets import add_budgets, list_budgets
 from .categorise import NORMAL, Target
@@ -29,7 +29,7 @@ from .reports import (
     spending_by_month,
 )
 from .settings import month_rule
-from .tickets.store import count_to_review
+from .tickets.store import count_to_review, list_items
 from .transactions import (
     PAGE_SIZE,
     SPECIAL_CATEGORIES,
@@ -184,6 +184,9 @@ def home() -> str | Response:
     else:
         ends = rule.month_of(date.fromisoformat(first)), rule.month_of(date.fromisoformat(last))
     charges = find_recurring(connection, today)
+    states = matching.read_states(connection).values()
+    newest_period = this_month if this_month in months else months[0]
+    waiting = [state.cents for state in states if state.name == "waiting"]
     days_left = (date.fromisoformat(last) - today).days + 1 if period == this_month else None
     return render_template(
         "home.html",
@@ -211,6 +214,8 @@ def home() -> str | Response:
         uncategorised=add_up(connection, replace(filters, category="none")).count,
         drafts=len(imports.list_drafts(connection)),
         tickets=count_to_review(connection),
+        to_link=sum(state.name in ("ask", "late") for state in states),
+        waiting=waiting if period == newest_period else [],
         upcoming=list_upcoming(charges, today)[:NEXT_CHARGES] if period == this_month else [],
         rises=list_rises(charges, today),
     )
@@ -310,9 +315,12 @@ def transaction_page(
     row = find_transaction(get_db(), transaction_id)
     if row is None:
         abort(404)
+    ticket_id = matching.find_ticket_id(get_db(), transaction_id)
     return render_template(
         "transaction.html",
         row=row,
+        ticket_id=ticket_id,
+        items=list_items(get_db(), ticket_id) if ticket_id else [],
         parts=row["raw_description"].split(" | "),
         categories=categorise.list_categories(get_db()),
         chosen=_target_value(row),

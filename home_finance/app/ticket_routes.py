@@ -6,7 +6,7 @@ from datetime import date
 from flask import Flask, abort, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
-from . import dates
+from . import dates, matching
 from .context import get_db, get_files, get_ticket_reader
 from .imports import original_file
 from .money import AmountError, parse_typed_amount
@@ -20,6 +20,15 @@ WITHOUT_PHOTO = ("pdf", "json")
 PAYMENT_NAMES = {"card": "Tarjeta", "cash": "Efectivo", "other": "Otra forma"}
 UNIT_NAMES = {"ud": "", "kg": " kg", "l": " l"}
 
+# The key is also the place of the group on the page.
+GROUPS = {
+    "revisar": "Por revisar",
+    "cargos": "Por unir a su cargo",
+    "cola": "En cola",
+    "pendientes": "Pendientes del banco",
+    "guardados": "Guardados",
+}
+
 Page = str | tuple[str, int] | Response
 
 
@@ -31,6 +40,7 @@ def register(app: Flask) -> None:
     app.get("/tickets/<int:ticket_id>/status")(ticket_status)
     app.get("/tickets/<int:ticket_id>/photo")(ticket_photo)
     app.get("/tickets/<int:ticket_id>/file")(ticket_file)
+    app.post("/tickets/<int:ticket_id>/charge")(answer_charge)
     app.post("/tickets/<int:ticket_id>/read")(read_ticket)
     app.post("/tickets/<int:ticket_id>/delete")(delete_ticket)
 
@@ -50,16 +60,26 @@ def ticket_label(row: sqlite3.Row) -> str:
     }[str(row["status"])]
 
 
+def ticket_group(status: str, state: matching.State | None) -> str:
+    """Return the key of the group that shows a ticket."""
+    if status in ("needs_review", "failed"):
+        return "revisar"
+    if state is None:
+        return "cola"
+    return {"ask": "cargos", "late": "cargos", "waiting": "pendientes"}.get(state.name, "guardados")
+
+
 def tickets_page(error: str | None = None) -> str:
     rows = store.list_tickets(get_db())
-    groups = (
-        ("Por revisar", [row for row in rows if row["status"] in ("needs_review", "failed")]),
-        ("En cola", [row for row in rows if row["status"] in ("queued", "processing")]),
-        ("Guardados", [row for row in rows if row["status"] == "confirmed"]),
-    )
+    states = matching.read_states(get_db())
+    found: dict[str, list[sqlite3.Row]] = {key: [] for key in GROUPS}
+    for row in rows:
+        found[ticket_group(row["status"], states.get(row["id"]))].append(row)
     return render_template(
         "tickets.html",
-        groups=[(name, found) for name, found in groups if found],
+        groups=[(key, name, found[key]) for key, name in GROUPS.items() if found[key]],
+        states=states,
+        waiting=sum(state.cents for state in states.values() if state.name == "waiting"),
         label=ticket_label,
         is_on=get_ticket_reader().is_on,
         repeated=request.args.get("repeated", 0, type=int),
@@ -111,9 +131,15 @@ def ticket_page(row: sqlite3.Row, ticket: Ticket, errors: list[str] | None = Non
     points = None
     if ticket.total_cents is not None and ticket.card_cents is not None:
         points = ticket.total_cents - ticket.card_cents
+    charge = matching.find_charge(get_db(), row["id"])
+    state = matching.read_states(get_db()).get(row["id"])
     return render_template(
         "ticket.html",
         row=row,
+        charge=charge,
+        state=state,
+        candidates=matching.find_candidates(get_db(), row["id"]),
+        nearby=matching.list_nearby(get_db(), row["id"]) if state and not charge else [],
         ticket=ticket,
         form=request.form if errors else form_values(ticket),
         lines=typed_lines() if errors else ticket_lines(ticket),
@@ -240,6 +266,21 @@ def read_form(stored: Ticket) -> tuple[Ticket, list[str]]:
         ),
         errors,
     )
+
+
+def answer_charge(ticket_id: int) -> Response:
+    """Save what the user says about the bank charge. An old answer changes nothing."""
+    find_or_404(ticket_id)
+    answer = request.form.get("answer")
+    if answer == "link":
+        matching.link(get_db(), ticket_id, request.form.get("transaction", 0, type=int))
+    elif answer == "refuse":
+        matching.refuse(get_db(), ticket_id)
+    elif answer in ("expect", "never"):
+        matching.expect_charge(get_db(), ticket_id, answer == "expect")
+    else:
+        abort(400)
+    return redirect(url_for("ticket_detail", ticket_id=ticket_id), 303)
 
 
 def ticket_status(ticket_id: int) -> dict[str, object]:

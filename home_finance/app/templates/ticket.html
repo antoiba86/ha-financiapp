@@ -6,6 +6,7 @@
 {% macro line(name, amount, quantity, number) %}
 <div class="product"><input name="item" value="{{ name }}" maxlength="{{ max_length }}" autocomplete="off" aria-label="Producto {{ number }}"><input name="amount" value="{{ amount }}" autocomplete="off" aria-label="Importe {{ number }}">{% if quantity %}<small>{{ quantity }}</small>{% endif %}</div>
 {% endmacro %}
+{% macro charge_line(item) %}<span><strong>{{ item.merchant }}</strong><small>{{ item.booked_on|day }} · {{ item.account }}</small></span><span class="amount">{{ item.amount_cents|money }}</span>{% endmacro %}
 {% block content %}
 <h1>Ticket</h1>
 <div class="columns">
@@ -31,6 +32,46 @@
 </section>
 </div>
 <div>
+{% if charge or state %}
+<section class="card">
+  <h2>Cargo del banco</h2>
+  {% set answer = url_for('answer_charge', ticket_id=row.id) %}
+  {% if charge %}
+  <ul class="list links"><li><a href="{{ url_for('transaction_detail', transaction_id=charge.id) }}">{{ charge_line(charge) }}</a></li></ul>
+  <p class="muted">{% if charge.confirmed_by == 'auto' %}Coinciden el importe, la fecha y el comercio.{% else %}Lo elegiste tú.{% endif %}</p>
+  <form method="post" action="{{ answer }}"><button class="secondary" name="answer" value="refuse">No es este cargo</button></form>
+  {% elif state.name == 'cash' %}<p>Pagado en efectivo. Ese dinero ya contó al sacarlo del cajero.</p>
+  {% elif state.name == 'none' %}<p>Este ticket no tiene cargo en el banco.</p>
+  {% if row.no_charge %}<form method="post" action="{{ answer }}"><button class="secondary" name="answer" value="expect">Buscar su cargo</button></form>{% endif %}
+  {% else %}
+  {% if state.name == 'ask' %}
+  <p>{{ '¿Es este?' if candidates|length == 1 else '¿Cuál es?' }}</p>
+  {% for item in candidates %}
+  <form method="post" action="{{ answer }}">
+    <ul class="list"><li>{{ charge_line(item) }}</li></ul>
+    <input type="hidden" name="transaction" value="{{ item.transaction_id }}">
+    <button name="answer" value="link">Es este</button>
+  </form>
+  {% endfor %}
+  <form method="post" action="{{ answer }}"><button class="secondary" name="answer" value="refuse">{{ 'No es este' if candidates|length == 1 else 'Ninguno' }}</button></form>
+  {% elif state.name == 'late' %}<p class="warning">⚠ El cargo de {{ state.cents|money }} no aparece</p>
+  {% else %}<p>Pendiente del banco: {{ state.cents|money }}</p>
+  <p class="muted">No está en tus gastos. Lo buscaremos cada vez que importes un extracto.</p>{% endif %}
+  <details class="choose">
+    <summary>Elegir otra opción</summary>
+    {% if nearby %}
+    <form method="post" action="{{ answer }}">
+      <label>Movimiento
+        <select name="transaction">{% for item in nearby %}<option value="{{ item.id }}">{{ item.amount_cents|money }} · {{ item.merchant }} · {{ item.booked_on|day }}</option>{% endfor %}</select>
+      </label>
+      <button name="answer" value="link">Unir a este movimiento</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ answer }}"><button class="secondary" name="answer" value="never">No tendrá cargo</button></form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
 {% if row.status != 'processing' %}
 <section class="card">
   <h2>Datos</h2>

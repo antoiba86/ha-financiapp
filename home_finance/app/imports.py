@@ -15,6 +15,7 @@ from .importers.columns import HEADER_SEARCH_ROWS, signature
 from .importers.duplicates import Stored, find_duplicates
 from .importers.extract import Extract, ExtractRow, Layout, RowError, layout_signature
 from .importers.readers import Table
+from .matching import link_clear
 
 # A file from an automation can wait for days until the user sees it.
 DRAFT_LIFETIME = "-30 days"
@@ -232,6 +233,7 @@ def save_import(
         ],
     )
     classify_new(connection)
+    link_clear(connection)
     connection.executemany(
         "INSERT OR IGNORE INTO import_skips (batch_id, transaction_id) VALUES (?, ?)",
         [
