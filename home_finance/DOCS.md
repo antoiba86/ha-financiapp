@@ -199,6 +199,19 @@ If you paid a part with points, **Pagado con tarjeta** is the amount of the bank
 
 If Ollama is off, the tickets wait in **En cola**. The app tries again after 1 minute, and later every 30 minutes at most.
 
+### The bank charge of a ticket
+
+The app looks for the charge of each saved ticket. It looks again after each import, because the ticket can arrive before the charge or after it.
+
+- **The amount, the date and the shop agree:** the app links them. The charge can be from 1 day before the ticket to 5 days after it.
+- **The shop has another name in the bank, more than one charge fits, or the charge is 6 to 15 days later:** the ticket waits in **Por unir a su cargo**. Open it and select **Es este**. The app remembers the name for the next ticket of that shop.
+- **There is no charge yet:** the ticket is in **Pendientes del banco**. **Inicio** shows the total on its own line, outside your spending.
+- **The charge does not arrive in 15 days:** the app tells you. Open the ticket, then choose another transaction or select **No tendrá cargo**.
+
+Only the charge counts in your totals, never the ticket. Cash has no charge, because the withdrawal already counted.
+
+If a link is wrong, open the ticket and select **No es este cargo**.
+
 ### Send a ticket from an automation
 
 Home Assistant can add a ticket while the app is closed.

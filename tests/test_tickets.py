@@ -466,6 +466,7 @@ def test_a_right_ticket_is_saved(client, reader, database):
     ticket = row(database)
     assert {key: ticket[key] for key in ticket if key not in ("created_at", "file_sha256")} == {
         "id": 1, "file_kind": "jpg", "status": "confirmed", "turn": 0, "failures": 0,
+        "no_charge": 0,
         "interruptions": 0, "next_try_at": None, "error": None, "merchant": "Tienda Falsa",
         "purchased_on": "2031-03-15", "purchased_at": "18:05", "total_cents": 400,
         "card_cents": 400, "payment_method": "card", "model": "falso:1b", "raw_json": answer(),
