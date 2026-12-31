@@ -22,7 +22,9 @@ def test_packaging_rules():
 
 def test_the_intake_is_off_by_default():
     config = (APP / "config.yaml").read_text()
-    assert 'options: {}\nschema:\n  intake_token: "password?"\n' in config
+    # The question mark lets the option stay empty, and "options" would give it a value.
+    assert 'schema:\n  intake_token: "password?"\n' in config
+    assert "\noptions:" not in config
     for language in ("en", "es"):
         text = (APP / "translations" / f"{language}.yaml").read_text()
         assert text.startswith("configuration:\n  intake_token:\n    name: ")
