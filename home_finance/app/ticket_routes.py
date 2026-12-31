@@ -15,6 +15,8 @@ from .tickets.photos import PhotoError, file_kind, open_photo, to_jpeg
 from .tickets.reading import MAX_ITEMS, MAX_NAME_LENGTH, PAYMENTS, Item, Ticket, list_problems
 
 EMPTY_ROWS = 3
+# "json" is a ticket that a program sent as data.
+WITHOUT_PHOTO = ("pdf", "json")
 PAYMENT_NAMES = {"card": "Tarjeta", "cash": "Efectivo", "other": "Otra forma"}
 UNIT_NAMES = {"ud": "", "kg": " kg", "l": " l"}
 
@@ -126,6 +128,7 @@ def ticket_page(row: sqlite3.Row, ticket: Ticket, errors: list[str] | None = Non
         max_length=MAX_NAME_LENGTH,
         is_on=get_ticket_reader().is_on,
         turn=row["turn"] or 0,
+        has_photo=row["file_kind"] not in WITHOUT_PHOTO,
     )
 
 
@@ -248,7 +251,7 @@ def ticket_status(ticket_id: int) -> dict[str, object]:
 def ticket_photo(ticket_id: int) -> Response:
     """Show the photo upright. The browser cannot show every format, so it is always a JPEG."""
     row = find_or_404(ticket_id)
-    if row["file_kind"] == "pdf":
+    if row["file_kind"] in WITHOUT_PHOTO:
         abort(404)
     photo = open_photo(read_file(row))
     return Response(to_jpeg(photo, row["turn"] or 0), mimetype="image/jpeg")
@@ -276,6 +279,8 @@ def read_file(row: sqlite3.Row) -> bytes:
 def read_ticket(ticket_id: int) -> Response:
     """Read the ticket again, after a turn if the user asks for it."""
     row = find_or_404(ticket_id)
+    if row["file_kind"] == "json":
+        abort(404)
     turn = ((row["turn"] or 0) + (90 if request.form.get("turn") else 0)) % 360
     store.read_again(get_db(), ticket_id, turn)
     get_ticket_reader().wake()

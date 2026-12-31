@@ -79,8 +79,8 @@ def create_app(
 
     @app.before_request
     def check_request() -> None:
-        # The intake is the one address for Home Assistant itself. It asks for a token.
-        intake = request.endpoint == "intake_extract" and is_internal(request.remote_addr)
+        # The intake is only for Home Assistant itself. It asks for a token.
+        intake = request.endpoint in intake_routes.ENDPOINTS and is_internal(request.remote_addr)
         if allowed_ip is not None and request.remote_addr != allowed_ip and not intake:
             abort(403)
         # Forms are only accepted from the app's own pages.

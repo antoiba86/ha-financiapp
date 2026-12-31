@@ -10,3 +10,12 @@ rest_command:
       X-Intake-Token: !secret intake_token
     payload: "{{ {'filename': filename, 'content': content} | to_json }}"
     timeout: 30
+
+  finance_intake_ticket:
+    url: "http://a5e7126a-home-finance:8099/api/intake/ticket"
+    method: post
+    content_type: "application/json"
+    headers:
+      X-Intake-Token: !secret intake_token
+    payload: "{{ ticket | to_json }}"
+    timeout: 30

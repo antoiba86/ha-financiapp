@@ -46,6 +46,11 @@ file='{"filename": "invented.csv", "content": "YTtiCjE7Mgo="}'
 [[ "$(request 172.30.33.77 /api/intake/extract "$file" wrong)" == 401* ]] \
   || fail "the intake accepted a wrong token"
 [[ "$(request 172.30.33.77 / "" "$intake_token")" == 403* ]] || fail "the token opened another page"
+ticket='{"merchant": "Invented", "date": "'"$(date +%F)"'", "total": 2, "items": [{"name": "Bread", "total": "2,00"}]}'
+[[ "$(request 172.30.33.77 /api/intake/ticket "$ticket" "$intake_token")" == 200*'"status":"saved"'* ]] \
+  || fail "the intake did not save the ticket"
+[[ "$(request 172.30.33.77 /api/intake/ticket "$ticket" wrong)" == 401* ]] \
+  || fail "the intake of tickets accepted a wrong token"
 echo "ok: the intake needs its token"
 
 [[ "$(request 172.30.32.2 /accounts 'name=Invented&bank=Bank')" == "303 /api/hassio_ingress/token/accounts"* ]] \
