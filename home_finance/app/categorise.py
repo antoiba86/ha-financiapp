@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from .db import transaction
 from .importers.columns import normalise
-from .merchants import CASH, UNNAMED_TRANSFER, Merchant, identify
+from .merchants import CASH, UNNAMED, Merchant, identify
 
 NORMAL = "normal"
 MAX_TRANSFER_DAYS = 5
@@ -78,8 +78,8 @@ class Classifier:
         rule = self.by_rule(merchant.name, description)
         if rule is not None:
             return rule
-        # Unnamed transfers have nothing in common.
-        if merchant.name in self._earlier and merchant.name != UNNAMED_TRANSFER:
+        # Transactions without a name have nothing in common.
+        if merchant.name in self._earlier and merchant.name not in UNNAMED:
             return Choice(self._earlier[merchant.name], "merchant")
         if merchant.suggestion == CASH:
             return Choice(Target(CASH), "bank")
@@ -111,10 +111,22 @@ def _save(connection: sqlite3.Connection, changes: Iterable[tuple[int, str, Choi
 
 
 def classify_new(connection: sqlite3.Connection) -> None:
-    """Classify the transactions that have no merchant yet. Call it in a transaction."""
+    """Classify the transactions that have no merchant yet. Call it in a transaction.
+
+    A choice of the user stays, and only its merchant changes. These go first, because the
+    classifier follows them.
+    """
+    rows = connection.execute("SELECT * FROM transactions WHERE merchant IS NULL").fetchall()
+    chosen = [row for row in rows if row["category_source"] == "user"]
+    _save(
+        connection,
+        [(row["id"], _identify(row).name, Choice(_target(row), "user")) for row in chosen],
+    )
     classifier = Classifier(connection)
     changes = []
-    for row in connection.execute("SELECT * FROM transactions WHERE merchant IS NULL").fetchall():
+    for row in rows:
+        if row["category_source"] == "user":
+            continue
         merchant = _identify(row)
         choice = classifier.classify(merchant, row["raw_description"])
         changes.append((row["id"], merchant.name, choice))

@@ -7,6 +7,8 @@
 - **Filters always visible.** The dates, category and account are above the list. The list changes
   when you select one.
 - **Clear totals.** Your income and spending are in large numbers, each one below its name.
+- **The company of a direct debit.** When the bank writes only "Adeudo a su cargo", the app shows the
+  company from the notes. This also corrects the transactions that you have, and your categories stay.
 - **Help when nothing matches.** The page names the filters that you use. It can remove them or
   search in all the dates.
 
