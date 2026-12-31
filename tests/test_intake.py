@@ -17,7 +17,7 @@ from app.ingress import is_internal
 from app.intake import follows
 from app.main import create_app
 from app.options import Options, read_options
-from conftest import INGRESS_PATH
+from conftest import INGRESS_PATH, new_app
 from extracts import BBVA_ROWS, TRADE_REPUBLIC_ROWS, bbva_xlsx, trade_republic_csv
 
 __all__ = ["database"]  # fixture
@@ -32,7 +32,7 @@ BBVA_NEXT = [
 
 @pytest.fixture
 def app(tmp_path):
-    return create_app(tmp_path, intake_token=TOKEN)
+    return new_app(tmp_path, intake_token=TOKEN)
 
 
 @pytest.fixture
@@ -320,7 +320,7 @@ def test_a_wrong_token_is_refused(client, accounts, database, token):
 
 @pytest.mark.parametrize("token", [None, ""])
 def test_without_a_token_the_intake_does_not_exist(tmp_path, token):
-    client = create_app(tmp_path, intake_token=token).test_client()
+    client = new_app(tmp_path, intake_token=token).test_client()
     for given in ("", TOKEN):
         assert send(client, UNKNOWN, token=given).status_code == 404
 

@@ -10,7 +10,6 @@ from test_transactions import names
 
 from app import categorise, dates
 from app.categorise import Target
-from app.main import create_app
 from app.recurring import (
     Payment,
     Recurring,
@@ -21,7 +20,7 @@ from app.recurring import (
     recurring_ids,
     round_division,
 )
-from conftest import INGRESS_PATH
+from conftest import INGRESS_PATH, new_app
 
 __all__ = ["database"]  # fixture
 
@@ -418,5 +417,5 @@ def test_names_are_escaped(client, database):
 
 def test_the_page_works_without_ingress(tmp_path, monkeypatch):
     monkeypatch.setattr(dates, "today", lambda: TODAY)
-    client = create_app(tmp_path, allowed_ip=None).test_client()
+    client = new_app(tmp_path, allowed_ip=None).test_client()
     assert client.get("/recurring").status_code == 200
