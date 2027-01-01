@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.1
+
+- **BBVA extracts from the phone app.** The app recognises the transactions that you already imported
+  from the website, so they do not count twice. Import the first file of the phone app by hand.
+
 ## 0.16.0
 
 - **Sensors.** Home Assistant can show your totals, such as the spending of the month and the budget left.

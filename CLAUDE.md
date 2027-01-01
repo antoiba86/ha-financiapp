@@ -115,7 +115,7 @@ Ticket statuses: `queued`, `processing`, `needs_review`, `confirmed`, `failed`.
 3. Show a preview: new rows, duplicates and rows with errors. Nothing is saved until I confirm.
 4. Save the mapping as a profile for next time.
 
-**Duplicates.** Overlapping extracts must not duplicate rows, but two identical real purchases on the same day must both survive. Compare by account, date, amount and raw description, using the balance when available. Without a balance, compare how many times the row appears in the file with how many are already stored, and import only the difference. The preview lets me import a row wrongly marked as a duplicate.
+**Duplicates.** Overlapping extracts must not duplicate rows, but two identical real purchases on the same day must both survive. With a balance, the same account, date, amount and balance are the same transaction: BBVA writes another text in the extract of its phone app and in the one of its website. The text only chooses when more than one fits. Without a balance, compare the raw description too, and compare how many times the row appears in the file with how many are already stored, and import only the difference. The preview lets me import a row wrongly marked as a duplicate.
 
 **Bank ids.** When the bank gives a stable transaction id, use it instead. Trade Republic's `transaction_id` is stable between exports; BBVA has none but always gives the balance.
 

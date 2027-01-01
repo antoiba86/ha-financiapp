@@ -1,5 +1,6 @@
 # Real data must never be committed
 /share/
+/docs/
 /samples/
 /.dev-data/
 *.db
