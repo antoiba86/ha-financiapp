@@ -13,3 +13,8 @@ configuration:
     name: Modelo para los tickets
     description: >-
       Un modelo de Ollama que lee imágenes. Si está vacío, se usa qwen3-vl:8b-instruct.
+  sensors:
+    name: Sensores
+    description: >-
+      Muestra tus totales como sensores de Home Assistant. Necesita la aplicación Mosquitto.
+      Los totales salen de esta aplicación, pero nunca un movimiento.

@@ -30,6 +30,13 @@ def test_the_intake_is_off_by_default():
         assert text.startswith("configuration:\n  intake_token:\n    name: ")
 
 
+def test_the_sensors_are_off_by_default():
+    lines = (APP / "config.yaml").read_text().splitlines()
+    assert '  sensors: "bool?"' in lines
+    # "want" lets the app start without a broker.
+    assert lines[lines.index("services:") + 1] == "  - mqtt:want"
+
+
 def test_home_assistant_calls_the_address_of_the_app():
     command = (APP.parent / "packages" / "finance.yaml").read_text()
     slug = "slug: home_finance" in (APP / "config.yaml").read_text()

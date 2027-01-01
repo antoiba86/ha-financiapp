@@ -59,6 +59,8 @@ def open_diagnostics(page: Page) -> None:
     page.get_by_role("link", name="Más").click()
     page.get_by_role("link", name="Diagnóstico").click()
     expect(page.get_by_role("heading", level=1)).to_have_text("Diagnóstico")
+    sensors = page.locator("dt", has_text="Sensores").locator("xpath=following-sibling::dd[1]")
+    expect(sensors).to_have_text("Apagados")
 
 
 def test_every_page_opens_and_fits(app: Page):

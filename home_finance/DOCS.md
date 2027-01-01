@@ -291,6 +291,66 @@ The answer has a `status`, a `message` in Spanish and the number of the `ticket`
 
 If the app cannot read a value, it leaves the value empty and the ticket waits in **Por revisar**. If the name of a field is unknown, the app stores nothing and the message names the field.
 
+## Show your totals in Home Assistant
+
+The app can give your totals to Home Assistant as sensors. You can use them in a dashboard or in an automation.
+
+1. Install the **Mosquitto broker** app and add the MQTT integration, if you do not have them.
+2. In the options of Home Finance, turn on **Sensors** and save.
+3. Restart the app. **Más → Diagnóstico** shows **Conectados**.
+
+You do not write a password. Home Assistant gives the app the connection to the Mosquitto app. The app cannot use another broker.
+
+| Sensor | Value |
+|---|---|
+| `sensor.home_finance_spending` | The spending of this month |
+| `sensor.home_finance_category_...` | The spending of this month in each category |
+| `sensor.home_finance_budget_left` | What is left of all your budgets |
+| `sensor.home_finance_last_week` | The spending of the last complete week, from Monday to Sunday |
+| `sensor.home_finance_to_review` | The tickets that need you |
+
+- The sensors have totals only. They never have a shop or a single transaction.
+- Every user of Home Assistant and every program that reads your broker can see these totals.
+- Home Assistant keeps the history of the sensors.
+- A category that you rename keeps its sensor. The sensor of a deleted category goes away.
+- To remove the sensors, turn off **Sensors** and restart the app.
+
+### Get a weekly summary on Telegram
+
+You need the sensors and a Telegram bot in Home Assistant. Create an automation with this text. Change `chat_id` to your own chat.
+
+```yaml
+alias: Finance weekly summary
+description: Send the spending of the last week on Telegram.
+mode: single
+triggers:
+  - trigger: time
+    at: "09:00:00"
+    weekday: mon
+conditions:
+  - condition: template
+    value_template: "{{ has_value('sensor.home_finance_last_week') }}"
+actions:
+  - action: telegram_bot.send_message
+    data:
+      chat_id: 123456789
+      title: Finanzas
+      message: "{{ state_attr('sensor.home_finance_last_week', 'message') }}"
+      parse_mode: plain_text
+```
+
+If you have more than one bot, add its `config_entry_id`. The message is similar to this one:
+
+```text
+Semana del 3 al 9 de marzo
+Gastos: 90,00 € (85,00 € más que la semana anterior)
+Gastos del mes: 93,07 €
+Presupuesto libre: 206,93 €
+Por revisar: 1 ticket
+```
+
+If your last extract ends before Sunday, the message says so, because the total is not complete.
+
 ## Categories and rules
 
 To change a category, open the transaction, select the category and select **Guardar**. To use it for every transaction of that shop, leave **Usarla siempre** selected. This adds a rule.
