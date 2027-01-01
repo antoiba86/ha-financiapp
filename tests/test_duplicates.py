@@ -43,6 +43,35 @@ def test_a_missing_balance_matches_but_an_equal_balance_goes_first():
     assert find_duplicates([row(1)], [stored(8, balance=750)]) == {1: 8}
 
 
+def test_an_equal_balance_needs_no_equal_text():
+    assert find_duplicates([row(1, balance=750)], [stored(7, text="Bar", balance=750)]) == {1: 7}
+    # Each stored transaction still explains only one row.
+    rows = [row(1, balance=750), row(2, text="Te", balance=750)]
+    assert find_duplicates(rows, [stored(7, text="Bar", balance=750)]) == {1: 7}
+    # Without the balance on both sides, or with another day, amount or balance, it is new.
+    for other in (
+        row(1), row(1, balance=751), row(1, amount=-251, balance=750),
+        row(1, balance=750, day=DAY + timedelta(1)),
+    ):  # fmt: skip
+        assert find_duplicates([other], [stored(7, text="Bar", balance=750)]) == {}
+    assert find_duplicates([row(1, balance=750)], [stored(7, text="Bar")]) == {}
+
+
+def test_the_text_chooses_between_equal_balances():
+    items = [
+        stored(7, text="Bar | uno | nota", balance=750),
+        stored(8, text="Café | dos | nota", balance=750),
+        stored(9, text="Cafe | tres", balance=750),
+    ]
+    rows = [
+        row(1, text="Otro", balance=750),
+        row(2, text="CAFE | dos", balance=750),
+        row(3, text="Cafe | tres", balance=750),
+    ]
+    assert find_duplicates(rows, items) == {1: 7, 2: 8, 3: 9}
+    assert find_duplicates(rows[1:2], items) == {2: 8}
+
+
 def test_any_difference_makes_a_new_row():
     item = stored(7)
     for other in (row(1, amount=-251), row(1, text="Te"), row(1, day=DAY + timedelta(1))):

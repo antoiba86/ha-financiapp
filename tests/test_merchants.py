@@ -49,6 +49,8 @@ from app.merchants import identify
         ("Cargo por amortizacion de prestamo/credito | 0000", "Préstamo", "housing"),
         ("Abono de nómina | LIQ. OP. N 001", "Nómina", "income"),
         ("Pension | persona", "Pensión", "income"),
+        ("Pension", "Pensión", "income"),
+        ("Pension | Pago con tarjeta", "Pension", None),
         ("Pension maria | Pago con tarjeta", "Pension Maria", None),
     ],
 )

@@ -18,7 +18,7 @@ from app.intake import follows
 from app.main import create_app
 from app.options import Options, read_options
 from conftest import INGRESS_PATH, new_app
-from extracts import BBVA_ROWS, TRADE_REPUBLIC_ROWS, bbva_xlsx, trade_republic_csv
+from extracts import BBVA_ROWS, TRADE_REPUBLIC_ROWS, bbva_app_xlsx, bbva_xlsx, trade_republic_csv
 
 __all__ = ["database"]  # fixture
 
@@ -96,6 +96,35 @@ def test_the_same_file_again_adds_nothing(client, accounts, database):
     expected = result("imported", "Común: 0 nuevos, 3 repetidos.", "Común", duplicates=3)
     assert send(client, bbva_xlsx()).json == expected
     assert (count(database, "import_batches"), count(database, "import_drafts")) == (1, 0)
+
+
+def test_the_extract_of_the_phone_app_adds_only_what_is_new(client, accounts, database):
+    import_file(client, bbva_xlsx(), account=1)
+    other_text = [
+        BBVA_ROWS[0],
+        [*BBVA_ROWS[1][:3], "Café", "Otro", *BBVA_ROWS[1][5:]],
+        BBVA_ROWS[2],
+    ]
+    first = bbva_app_xlsx(other_text)
+    # The header is new, so the user chooses the account once.
+    assert send(client, first).json == unclear()
+    client.post("/import/2/account", data={"account": "1"})
+    page = text(client.get("/import/2"))
+    assert "<dt>Nuevos</dt><dd><strong>0</strong>" in page
+    assert "<dt>Ya importados</dt><dd>3</dd>" in page
+
+
+def test_the_phone_app_format_is_known_after_one_import(client, accounts, database):
+    import_file(client, bbva_xlsx(), account=1)
+    import_file(client, bbva_app_xlsx([BBVA_NEXT[0], *BBVA_ROWS]), account=1)
+    assert count(database, "transactions") == 4
+    later = [[None, "07/02/2031", "07/02/2031", "Pan", "Pago con tarjeta", -1, "EUR", 1089.21,
+              "EUR", ""]]  # fmt: skip
+    answer = send(client, bbva_app_xlsx([*later, *BBVA_NEXT, *BBVA_ROWS])).json
+    assert answer == result("imported", "Común: 1 nuevo, 4 repetidos.", "Común", 1, 4)
+    # The file of the website still works after it.
+    answer = send(client, bbva_xlsx([*later, *BBVA_NEXT, *BBVA_ROWS])).json
+    assert answer == result("imported", "Común: 0 nuevos, 5 repetidos.", "Común", 0, 5)
 
 
 def test_an_import_from_an_automation_can_be_undone(client, accounts, database):

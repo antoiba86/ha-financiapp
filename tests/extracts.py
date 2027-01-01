@@ -46,6 +46,20 @@ def bbva_xlsx(rows: list[list[object]] = BBVA_ROWS) -> bytes:
     return output.getvalue()
 
 
+def bbva_app_xlsx(rows: list[list[object]]) -> bytes:
+    """Build the extract of the phone app: another header, empty notes and some other texts."""
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    header = [None, "Fecha valor", *BBVA_HEADER[2:]]
+    for row in ([], [], [None, None, "Movimientos"], [None, None, "Generado: 05/02/2031"], header):
+        sheet.append(row)
+    for row in rows:
+        sheet.append([*row[:-1], ""])
+    output = io.BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
 def trade_republic_csv(rows: list[str] = TRADE_REPUBLIC_ROWS, total: bool = True) -> bytes:
     lines = [TRADE_REPUBLIC_HEADER, *rows]
     if total:

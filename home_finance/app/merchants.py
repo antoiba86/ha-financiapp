@@ -82,7 +82,7 @@ def _bbva(parts: list[str]) -> Merchant:
         return Merchant("Préstamo", "housing")
     if concept == "abono de nomina":
         return Merchant("Nómina", "income")
-    if concept == "pension" and detail:
+    if concept == "pension" and not normalise(detail).startswith("pago con tarjeta"):
         return Merchant("Pensión", "income")
     if concept == "bizum":
         message = re.sub(r"^(?:enviado|recibido):\s*", "", detail, flags=re.I)

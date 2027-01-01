@@ -36,7 +36,9 @@ To undo an import, open it in **Importar** and select **Deshacer esta importaci√
 
 A program on your home network can send an extract to a webhook of Home Assistant. An automation then gives the file to the app.
 
-The app finds the account from the columns of the file and from the transactions that you already have. It imports the file when the account is clear and no row has an error. In other cases the file waits for you in **Importar**. Import the first file of each account by hand, so that the app knows its columns.
+The app finds the account from the columns of the file and from the transactions that you already have. It imports the file when the account is clear and no row has an error. In other cases the file waits for you in **Importar**.
+
+The first file of each account needs you, because the app does not know its columns yet. A new kind of file needs you once too. BBVA has two kinds: the file of its website and the file of its phone app.
 
 ### Prepare Home Assistant
 
